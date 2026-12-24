@@ -1,0 +1,622 @@
+"use strict";
+/*
+ * COMSATS University Islamabad - Lost and Found Management System (browser edition)
+ * Same rules as the Java desktop application in src/: reports, search, smart
+ * matching, proof-based claims, administrator approval and CSV export.
+ * Records are saved in this browser with localStorage.
+ */
+
+const CATEGORIES = ["Mobile Phone", "Laptop / Tablet", "Wallet / Purse", "Student Card / Documents",
+  "Keys", "Bag / Backpack", "Books / Notes", "Headphones / Earbuds", "Watch / Jewellery",
+  "Clothing", "Umbrella", "Water Bottle", "Other"];
+const CAMPUSES = ["Islamabad", "Lahore", "Abbottabad", "Wah", "Attock", "Sahiwal", "Vehari", "Virtual Campus"];
+const LOCATIONS = ["Main Library", "Computer Science Block", "Engineering Block", "Management Sciences Block",
+  "Cafeteria", "Auditorium", "Main Gate", "Parking Area", "Mosque", "Sports Ground",
+  "Computer Lab", "Lecture Hall", "Hostel", "Bus Stop", "Other"];
+const STORAGE_KEY = "comsats-lost-and-found-v1";
+
+let role = "Student";
+let items = [];
+let claims = [];
+let selectedItemId = null;
+let selectedClaimId = null;
+let editingItemId = null;
+let reportType = "Found";
+let claimItemId = null;
+
+const $ = (id) => document.getElementById(id);
+const esc = (text) => String(text ?? "").replace(/[&<>"']/g,
+  (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const today = () => new Date().toISOString().slice(0, 10);
+const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+const pill = (text) => `<span class="pill ${text.toLowerCase().replace(/\s+/g, "-")}">${esc(text)}</span>`;
+
+/* ------------------------------------------------------------------ data */
+
+function seedData() {
+  items = [
+    { id: "LF-F-1001", type: "Found", title: "Black leather wallet", category: "Wallet / Purse", colour: "Black", brand: "", description: "Wallet with student card and some cash, handed in at the library desk.", location: "Main Library", campus: "Islamabad", date: daysAgo(1), reporterName: "Ayesha Khan", registrationNo: "SP22-BCS-014", phone: "0300-1234567", email: "ayesha.khan@example.com", status: "Open" },
+    { id: "LF-L-1002", type: "Lost", title: "Black wallet lost near library", category: "Wallet / Purse", colour: "Black", brand: "", description: "Lost my black leather wallet near the main library reading hall.", location: "Main Library", campus: "Islamabad", date: daysAgo(2), reporterName: "Ali Raza", registrationNo: "SP22-BCS-041", phone: "0321-7654321", email: "ali.raza@example.com", status: "Open" },
+    { id: "LF-F-1003", type: "Found", title: "Samsung Galaxy phone", category: "Mobile Phone", colour: "Blue", brand: "Samsung", description: "Blue Samsung phone with a cracked corner, found on a cafeteria table.", location: "Cafeteria", campus: "Islamabad", date: daysAgo(1), reporterName: "Security Desk", registrationNo: "STAFF-009", phone: "0333-5550142", email: "security@example.com", status: "Claim Pending" },
+    { id: "LF-L-1004", type: "Lost", title: "University student card", category: "Student Card / Documents", colour: "White", brand: "COMSATS", description: "Student card in a transparent holder, last seen in CS block corridor.", location: "Computer Science Block", campus: "Islamabad", date: daysAgo(3), reporterName: "Fatima Noor", registrationNo: "FA23-BSE-027", phone: "0345-9988776", email: "fatima.noor@example.com", status: "Open" },
+    { id: "LF-F-1005", type: "Found", title: "Set of three keys", category: "Keys", colour: "Silver", brand: "", description: "Three keys on a red keychain, found near the main gate parking.", location: "Parking Area", campus: "Islamabad", date: daysAgo(4), reporterName: "Bilal Ahmed", registrationNo: "SP21-BEE-063", phone: "0301-2233445", email: "bilal.ahmed@example.com", status: "Open" },
+    { id: "LF-L-1006", type: "Lost", title: "Grey HP laptop bag", category: "Bag / Backpack", colour: "Grey", brand: "HP", description: "Grey laptop bag with charger and notebook, left in Lecture Hall 4.", location: "Lecture Hall", campus: "Islamabad", date: daysAgo(5), reporterName: "Usman Tariq", registrationNo: "FA22-BCS-118", phone: "0312-6677889", email: "usman.tariq@example.com", status: "Open" },
+    { id: "LF-F-1007", type: "Found", title: "White wireless earbuds case", category: "Headphones / Earbuds", colour: "White", brand: "", description: "Earbuds charging case found under a bench outside the auditorium.", location: "Auditorium", campus: "Islamabad", date: daysAgo(2), reporterName: "Hira Shahid", registrationNo: "SP23-BBA-052", phone: "0322-4455667", email: "hira.shahid@example.com", status: "Open" },
+    { id: "LF-F-1008", type: "Found", title: "Blue water bottle", category: "Water Bottle", colour: "Blue", brand: "", description: "Steel water bottle left in Computer Lab 3 after the morning session.", location: "Computer Lab", campus: "Islamabad", date: daysAgo(6), reporterName: "Lab Assistant", registrationNo: "STAFF-021", phone: "0334-1122334", email: "lab3@example.com", status: "Returned" },
+    { id: "LF-L-1009", type: "Lost", title: "Data Structures notebook", category: "Books / Notes", colour: "Green", brand: "", description: "Spiral notebook with handwritten Data Structures notes and past papers.", location: "Main Library", campus: "Islamabad", date: daysAgo(7), reporterName: "Mahnoor Aslam", registrationNo: "FA23-BCS-090", phone: "0305-7788990", email: "mahnoor.aslam@example.com", status: "Open" },
+    { id: "LF-F-1010", type: "Found", title: "Black umbrella", category: "Umbrella", colour: "Black", brand: "", description: "Foldable black umbrella found in the mosque entrance rack.", location: "Mosque", campus: "Islamabad", date: daysAgo(3), reporterName: "Admin Office", registrationNo: "STAFF-004", phone: "051-9247000", email: "admin@example.com", status: "Open" },
+    { id: "LF-L-1011", type: "Lost", title: "Silver wrist watch", category: "Watch / Jewellery", colour: "Silver", brand: "Casio", description: "Casio silver watch removed during a cricket match at the sports ground.", location: "Sports Ground", campus: "Islamabad", date: daysAgo(8), reporterName: "Hamza Iqbal", registrationNo: "SP22-BME-033", phone: "0315-9900112", email: "hamza.iqbal@example.com", status: "Open" },
+    { id: "LF-F-1012", type: "Found", title: "Red hoodie", category: "Clothing", colour: "Red", brand: "", description: "Red hoodie left on a chair in the cafeteria, size medium.", location: "Cafeteria", campus: "Lahore", date: daysAgo(2), reporterName: "Cafeteria Staff", registrationNo: "STAFF-017", phone: "0320-3344556", email: "cafeteria@example.com", status: "Open" }
+  ];
+  claims = [
+    { id: "CLM-5001", itemId: "LF-F-1003", claimantName: "Zainab Tariq", registrationNo: "FA22-BCS-071", phone: "0309-8765432", email: "zainab.tariq@example.com", proof: "Lock screen shows a photo of Margalla Hills and the case has a small star sticker.", date: today(), status: "Pending" },
+    { id: "CLM-5002", itemId: "LF-F-1008", claimantName: "Danish Ali", registrationNo: "SP23-BCS-005", phone: "0311-2233557", email: "danish.ali@example.com", proof: "Bottle has my initials D.A. scratched near the base.", date: daysAgo(5), status: "Approved" }
+  ];
+}
+
+function loadData() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (saved && Array.isArray(saved.items) && Array.isArray(saved.claims)) {
+      items = saved.items; claims = saved.claims; return;
+    }
+  } catch (e) { /* damaged storage: fall back to sample data */ }
+  seedData();
+  saveData();
+}
+
+function saveData() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ items, claims })); } catch (e) { /* private mode */ }
+}
+
+const findItem = (id) => items.find((i) => i.id === id) || null;
+const findClaim = (id) => claims.find((c) => c.id === id) || null;
+
+function nextItemId(type) {
+  const prefix = type === "Lost" ? "LF-L-" : "LF-F-";
+  let highest = 1000;
+  for (const item of items) {
+    if (item.id.startsWith(prefix)) highest = Math.max(highest, parseInt(item.id.slice(prefix.length), 10) || 1000);
+  }
+  return prefix + (highest + 1);
+}
+
+function nextClaimId() {
+  let highest = 5000;
+  for (const claim of claims) highest = Math.max(highest, parseInt(claim.id.slice(4), 10) || 5000);
+  return "CLM-" + (highest + 1);
+}
+
+/* -------------------------------------------------------------- validation */
+
+const validPhone = (phone) => {
+  let digits = String(phone).replace(/\D/g, "");
+  if (digits.startsWith("92") && digits.length === 12) digits = "0" + digits.slice(2);
+  return (digits.length === 11 && digits.startsWith("03")) || (digits.length === 10 && digits.startsWith("0"));
+};
+const validEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
+const validRegNo = (reg) => /^[A-Z]{2}[0-9]{2}-[A-Z]{2,4}-[0-9]{3}$/i.test(String(reg).trim())
+  || /^[A-Z0-9-]{4,20}$/i.test(String(reg).trim());
+
+function validatePerson(data) {
+  if (!data.name.trim()) return "Please enter your full name.";
+  if (!validRegNo(data.registrationNo)) return "Please enter a valid registration number, for example SP22-BCS-041.";
+  if (!validPhone(data.phone)) return "Please enter a valid Pakistani mobile number, for example 0300-1234567.";
+  if (!validEmail(data.email)) return "Please enter a valid email address.";
+  return null;
+}
+
+/* ----------------------------------------------------------- smart matching */
+
+function meaningfulWords(text) {
+  const stop = new Set(["the", "and", "with", "near", "from", "this", "that", "have", "has", "was", "for", "item", "lost", "found"]);
+  return new Set(text.toLowerCase().replace(/[^a-z0-9 ]/g, " ").split(/\s+/)
+    .filter((w) => w.length >= 3 && !stop.has(w)));
+}
+
+function findMatches(source) {
+  const sourceWords = meaningfulWords(source.title + " " + source.description);
+  const matches = [];
+  for (const candidate of items) {
+    if (candidate.id === source.id || candidate.type === source.type
+        || candidate.status === "Returned" || candidate.status === "Closed") continue;
+    let score = 0;
+    const reasons = [];
+    if (candidate.category === source.category) { score += 30; reasons.push("same category"); }
+    const candidateWords = meaningfulWords(candidate.title + " " + candidate.description + " " + candidate.brand);
+    let shared = 0;
+    for (const word of sourceWords) if (candidateWords.has(word)) shared++;
+    if (shared > 0) { score += Math.min(30, shared * 10); reasons.push(shared + " matching word" + (shared === 1 ? "" : "s")); }
+    if (source.colour && candidate.colour.toLowerCase() === source.colour.toLowerCase()) { score += 15; reasons.push("same colour"); }
+    if (candidate.location === source.location) { score += 15; reasons.push("same location"); }
+    if (candidate.campus === source.campus) { score += 5; reasons.push("same campus"); }
+    const daysApart = Math.abs((new Date(source.date) - new Date(candidate.date)) / 86400000);
+    if (daysApart <= 7) { score += 5; reasons.push("dates are close"); }
+    if (score >= 35) matches.push({ item: candidate, score: Math.min(score, 100), reasons });
+  }
+  return matches.sort((a, b) => b.score - a.score);
+}
+
+/* ---------------------------------------------------------------- rendering */
+
+function fillSelect(select, values, withAll) {
+  select.innerHTML = (withAll ? "<option>All</option>" : "")
+    + values.map((v) => `<option>${esc(v)}</option>`).join("");
+}
+
+function visibleItems() {
+  const needle = $("itemSearch").value.trim().toLowerCase();
+  return items.filter((item) => {
+    const text = [item.id, item.type, item.title, item.category, item.colour, item.brand,
+      item.description, item.location, item.campus, item.reporterName, item.registrationNo, item.status]
+      .join(" ").toLowerCase();
+    return (!needle || text.includes(needle))
+      && ($("typeFilter").value === "All" || item.type === $("typeFilter").value)
+      && ($("statusFilter").value === "All" || item.status === $("statusFilter").value)
+      && ($("categoryFilter").value === "All" || item.category === $("categoryFilter").value)
+      && ($("campusFilter").value === "All" || item.campus === $("campusFilter").value);
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function visibleClaims() {
+  const needle = $("claimSearch").value.trim().toLowerCase();
+  return claims.filter((claim) => {
+    const text = [claim.id, claim.itemId, claim.claimantName, claim.registrationNo, claim.phone, claim.email, claim.status]
+      .join(" ").toLowerCase();
+    return (!needle || text.includes(needle))
+      && ($("claimStatusFilter").value === "All" || claim.status === $("claimStatusFilter").value);
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function renderStats() {
+  const found = items.filter((i) => i.type === "Found");
+  const returnedFound = found.filter((i) => i.status === "Returned").length;
+  const stats = [
+    ["TOTAL REPORTS", items.length, "var(--purple)"],
+    ["LOST ITEMS", items.filter((i) => i.type === "Lost").length, "var(--red)"],
+    ["FOUND ITEMS", found.length, "var(--blue)"],
+    ["RETURNED", items.filter((i) => i.status === "Returned").length, "var(--green)"],
+    ["PENDING CLAIMS", claims.filter((c) => c.status === "Pending").length, "var(--amber)"],
+    ["RECOVERY RATE", (found.length ? Math.round(returnedFound * 100 / found.length) : 0) + "%", "var(--purple)"]
+  ];
+  $("stats").innerHTML = stats.map(([caption, value]) =>
+    `<div class="stat">
+       <div class="caption">${caption}</div>
+       <div class="value">${value}</div>
+     </div>`).join("");
+}
+
+function renderRecent() {
+  const recent = [...items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
+  $("recentTable").innerHTML =
+    "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
+    + recent.map((i) => `<tr data-item="${i.id}"><td>${i.id}</td><td>${pill(i.type)}</td><td>${esc(i.title)}</td>
+        <td>${esc(i.location)}</td><td>${esc(i.campus)}</td><td>${i.date}</td><td>${pill(i.status)}</td></tr>`).join("")
+    + "</tbody>";
+}
+
+function renderCategories() {
+  const counts = {};
+  for (const item of items) counts[item.category] = (counts[item.category] || 0) + 1;
+  const max = Math.max(1, ...Object.values(counts));
+  $("categoryBars").innerHTML = CATEGORIES.filter((c) => counts[c]).map((c) =>
+    `<div class="bar-row"><span>${esc(c)}</span>
+       <span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.max(8, 100 * counts[c] / max)}%"></span></span>
+       <b>${counts[c]}</b></div>`).join("") || "<p class='muted'>No reports yet.</p>";
+}
+
+function renderItems() {
+  const rows = visibleItems();
+  $("itemTable").innerHTML =
+    "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Category</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
+    + (rows.length ? rows.map((i) =>
+        `<tr data-item="${i.id}" class="${i.id === selectedItemId ? "selected" : ""}">
+           <td>${i.id}</td><td>${pill(i.type)}</td><td>${esc(i.title)}</td><td>${esc(i.category)}</td>
+           <td>${esc(i.location)}</td><td>${esc(i.campus)}</td><td>${i.date}</td><td>${pill(i.status)}</td></tr>`).join("")
+      : "<tr class='empty-row'><td colspan='8'>No reports match your search.</td></tr>")
+    + "</tbody>";
+  renderItemDetail();
+}
+
+function renderItemDetail() {
+  const item = findItem(selectedItemId);
+  if (!item) {
+    $("itemDetail").innerHTML = "<h2>Item details</h2><p class='muted'>Select a report from the table to see full details, contact information and possible matches.</p>";
+    return;
+  }
+  const matches = findMatches(item);
+  $("itemDetail").innerHTML =
+    `<h2>${esc(item.title)}</h2>
+     <p>${item.id} &bull; ${pill(item.type)} &bull; ${pill(item.status)}</p>
+     <p>Category&nbsp;&nbsp;${esc(item.category)}<br>
+        Colour&nbsp;&nbsp;${esc(item.colour || "-")}<br>
+        Brand&nbsp;&nbsp;${esc(item.brand || "-")}<br>
+        Location&nbsp;&nbsp;${esc(item.location)}<br>
+        Campus&nbsp;&nbsp;${esc(item.campus)}<br>
+        Date&nbsp;&nbsp;${item.date}</p>
+     <p><b>Description</b><br>${esc(item.description)}</p>
+     <p><b>Reported by</b><br>${esc(item.reporterName)} (${esc(item.registrationNo)})<br>${esc(item.phone)}<br>${esc(item.email)}</p>
+     <p>${matches.length
+        ? `Smart matches: ${matches.length} possible. Best is ${matches[0].item.id} (${matches[0].score}%).`
+        : "Smart matches: none yet."}</p>`;
+}
+
+function renderClaims() {
+  const rows = visibleClaims();
+  $("claimTable").innerHTML =
+    "<thead><tr><th>Claim ID</th><th>Item ID</th><th>Item</th><th>Claimant</th><th>Registration No.</th><th>Date</th><th>Status</th></tr></thead><tbody>"
+    + (rows.length ? rows.map((c) => {
+        const item = findItem(c.itemId);
+        return `<tr data-claim="${c.id}" class="${c.id === selectedClaimId ? "selected" : ""}">
+          <td>${c.id}</td><td>${c.itemId}</td><td>${esc(item ? item.title : "(deleted item)")}</td>
+          <td>${esc(c.claimantName)}</td><td>${esc(c.registrationNo)}</td><td>${c.date}</td><td>${pill(c.status)}</td></tr>`;
+      }).join("")
+      : "<tr class='empty-row'><td colspan='7'>No claims match your search.</td></tr>")
+    + "</tbody>";
+  renderClaimDetail();
+}
+
+function renderClaimDetail() {
+  const claim = findClaim(selectedClaimId);
+  if (!claim) {
+    $("claimDetail").innerHTML = "<h2>Claim and proof of ownership</h2><p class='muted'>Select a claim to read the claimant's proof of ownership. The administrator compares the proof with the real item before approving.</p>";
+    return;
+  }
+  const item = findItem(claim.itemId);
+  $("claimDetail").innerHTML =
+    `<h2>Claim ${claim.id}</h2>
+     <p>${pill(claim.status)}</p>
+     <p>Item&nbsp;&nbsp;${claim.itemId}${item ? " - " + esc(item.title) : ""}<br>
+        ${item ? "Item status&nbsp;&nbsp;" + pill(item.status) + "<br>" : ""}
+        Claimant&nbsp;&nbsp;${esc(claim.claimantName)}<br>
+        Registration&nbsp;&nbsp;${esc(claim.registrationNo)}<br>
+        Phone&nbsp;&nbsp;${esc(claim.phone)}<br>
+        Email&nbsp;&nbsp;${esc(claim.email)}<br>
+        Claim date&nbsp;&nbsp;${claim.date}</p>
+     <p><b>Proof of ownership</b><br>${esc(claim.proof)}</p>`;
+}
+
+function buildReport() {
+  const found = items.filter((i) => i.type === "Found");
+  const returnedFound = found.filter((i) => i.status === "Returned").length;
+  const count = (type, status) => items.filter((i) =>
+    (!type || i.type === type) && (!status || i.status === status)).length;
+  let report = "COMSATS University Islamabad\n"
+    + "Lost and Found Management System - Summary Report\n"
+    + "Generated: " + today() + "\n\n"
+    + "Total reports        : " + items.length + "\n"
+    + "Lost reports         : " + count("Lost") + "\n"
+    + "Found reports        : " + count("Found") + "\n"
+    + "Still open           : " + count(null, "Open") + "\n"
+    + "Claim pending        : " + count(null, "Claim Pending") + "\n"
+    + "Returned to owners   : " + count(null, "Returned") + "\n"
+    + "Recovery rate        : " + (found.length ? Math.round(returnedFound * 100 / found.length) : 0) + "% of found items\n"
+    + "Claims filed         : " + claims.length + "\n"
+    + "Claims pending       : " + claims.filter((c) => c.status === "Pending").length + "\n"
+    + "Claims approved      : " + claims.filter((c) => c.status === "Approved").length + "\n\n"
+    + "Reports by category\n-------------------\n";
+  for (const category of CATEGORIES) {
+    const n = items.filter((i) => i.category === category).length;
+    if (n) report += category.padEnd(28) + " " + n + "\n";
+  }
+  return report;
+}
+
+function renderAll() {
+  renderStats();
+  renderRecent();
+  renderCategories();
+  renderItems();
+  renderClaims();
+  $("reportText").textContent = buildReport();
+}
+
+/* ------------------------------------------------------------------ actions */
+
+function showMessage(title, html) {
+  $("messageTitle").textContent = title;
+  $("messageBody").innerHTML = html;
+  $("messageModal").hidden = false;
+}
+
+function openItemForm(type, editing) {
+  reportType = type;
+  editingItemId = editing ? editing.id : null;
+  $("itemFormTitle").textContent = editing ? "Edit Report " + editing.id
+    : (type === "Lost" ? "Report a Lost Item" : "Report a Found Item");
+  $("locationLabel").textContent = type === "Lost" ? "Last seen at *" : "Found at *";
+  $("itemFormSubmit").textContent = editing ? "Save Changes" : "Submit Report";
+  $("itemFormError").hidden = true;
+  const form = $("itemForm");
+  form.reset();
+  form.date.value = editing ? editing.date : today();
+  form.date.max = today();
+  if (editing) {
+    for (const field of ["title", "category", "colour", "brand", "description", "location",
+      "campus", "reporterName", "registrationNo", "phone", "email"]) {
+      form[field].value = editing[field] || "";
+    }
+  }
+  $("itemModal").hidden = false;
+}
+
+function submitItemForm(event) {
+  event.preventDefault();
+  const form = event.target;
+  const data = Object.fromEntries(new FormData(form).entries());
+  const problem = !data.title.trim() ? "Please enter the item title."
+    : !data.description.trim() ? "Please describe the item so it can be recognised."
+    : (!data.date || data.date > today()) ? "Please enter a valid date. Future dates are not allowed."
+    : validatePerson({ name: data.reporterName, registrationNo: data.registrationNo, phone: data.phone, email: data.email });
+  if (problem) {
+    $("itemFormError").textContent = problem;
+    $("itemFormError").hidden = false;
+    return;
+  }
+  data.title = data.title.trim();
+  data.description = data.description.trim();
+  data.registrationNo = data.registrationNo.trim().toUpperCase();
+  data.email = data.email.trim().toLowerCase();
+
+  let saved;
+  if (editingItemId) {
+    saved = findItem(editingItemId);
+    Object.assign(saved, data);
+  } else {
+    saved = { id: nextItemId(reportType), type: reportType, status: "Open", ...data };
+    items.unshift(saved);
+  }
+  saveData();
+  $("itemModal").hidden = true;
+  selectedItemId = saved.id;
+  switchTab("items");
+  renderAll();
+
+  if (!editingItemId) {
+    const matches = findMatches(saved);
+    showMessage("Report saved",
+      `<p>Report <b>${saved.id}</b> has been saved.</p>`
+      + (matches.length
+        ? `<p>Good news: ${matches.length} possible match(es) already exist.<br>
+           Best match: <b>${matches[0].item.id} - ${esc(matches[0].item.title)}</b> (${matches[0].score}% match).</p>`
+        : "<p>No matches yet. New reports are checked automatically.</p>"));
+  }
+  editingItemId = null;
+}
+
+function openClaimForm() {
+  const item = findItem(selectedItemId);
+  if (!item) return showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
+  if (item.type !== "Found") {
+    return showMessage("Lost and Found Desk",
+      "<p>Claims are filed on found items. Select a found item, or use <b>Find Smart Matches</b> on your lost report.</p>");
+  }
+  if (item.status === "Returned" || item.status === "Closed") {
+    return showMessage("Lost and Found Desk", `<p>This item is already ${item.status.toLowerCase()} and cannot be claimed.</p>`);
+  }
+  claimItemId = item.id;
+  $("claimTitle").textContent = "Claim: " + item.title;
+  $("claimSub").textContent = `${item.id} • ${item.category} • ${item.location}, ${item.campus} Campus`;
+  $("claimForm").reset();
+  $("claimFormError").hidden = true;
+  $("claimModal").hidden = false;
+}
+
+function submitClaimForm(event) {
+  event.preventDefault();
+  const data = Object.fromEntries(new FormData(event.target).entries());
+  const problem = validatePerson({ name: data.claimantName, registrationNo: data.registrationNo, phone: data.phone, email: data.email })
+    || (!data.proof.trim() ? "Please describe a private detail that proves the item is yours." : null);
+  if (problem) {
+    $("claimFormError").textContent = problem;
+    $("claimFormError").hidden = false;
+    return;
+  }
+  const claim = {
+    id: nextClaimId(), itemId: claimItemId, claimantName: data.claimantName.trim(),
+    registrationNo: data.registrationNo.trim().toUpperCase(), phone: data.phone.trim(),
+    email: data.email.trim().toLowerCase(), proof: data.proof.trim(), date: today(), status: "Pending"
+  };
+  claims.unshift(claim);
+  const item = findItem(claimItemId);
+  if (item && item.status === "Open") item.status = "Claim Pending";
+  saveData();
+  $("claimModal").hidden = true;
+  selectedClaimId = claim.id;
+  switchTab("claims");
+  renderAll();
+  showMessage("Claim submitted",
+    `<p>Claim <b>${claim.id}</b> has been submitted.<br>The lost and found desk will verify your proof and contact you.</p>`);
+}
+
+function showMatches() {
+  const item = findItem(selectedItemId);
+  if (!item) return showMessage("Smart matches", "<p>Please select an item first.</p>");
+  const matches = findMatches(item);
+  if (!matches.length) {
+    return showMessage("Smart matches",
+      `<p>No strong matches found yet for ${item.id}.<br>New reports are checked automatically, so please check again later.</p>`);
+  }
+  showMessage("Smart matches",
+    `<p>Possible matches for <b>${item.id} - ${esc(item.title)}</b></p>`
+    + matches.map((m) => `<div class="match">
+        <span class="score">${m.score}%</span> <b>${m.item.id} - ${esc(m.item.title)}</b><br>
+        ${esc(m.item.location)}, ${esc(m.item.campus)} Campus &bull; ${m.item.date} &bull; ${pill(m.item.status)}<br>
+        <span class="why">Why: ${esc(m.reasons.join(", "))}</span></div>`).join(""));
+}
+
+function adminChangeStatus(status) {
+  const item = findItem(selectedItemId);
+  if (!item) return showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
+  if (confirm(`Mark ${item.id} - ${item.title} as ${status.toLowerCase()}?`)) {
+    item.status = status;
+    saveData();
+    renderAll();
+  }
+}
+
+function deleteSelected() {
+  const item = findItem(selectedItemId);
+  if (!item) return showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
+  if (confirm(`Delete report ${item.id} - ${item.title} and its claims? This cannot be undone.`)) {
+    items = items.filter((i) => i.id !== item.id);
+    claims = claims.filter((c) => c.itemId !== item.id);
+    selectedItemId = null;
+    saveData();
+    renderAll();
+  }
+}
+
+function decideClaim(approved) {
+  const claim = findClaim(selectedClaimId);
+  if (!claim) return showMessage("Lost and Found Desk", "<p>Please select a claim first.</p>");
+  if (claim.status !== "Pending") {
+    return showMessage("Lost and Found Desk", `<p>This claim has already been ${claim.status.toLowerCase()}.</p>`);
+  }
+  const item = findItem(claim.itemId);
+  const question = approved
+    ? `Approve claim ${claim.id} and hand "${item ? item.title : claim.itemId}" to ${claim.claimantName}?`
+    : `Reject claim ${claim.id} by ${claim.claimantName}?`;
+  if (!confirm(question)) return;
+
+  claim.status = approved ? "Approved" : "Rejected";
+  if (item) {
+    if (approved) {
+      item.status = "Returned";
+      for (const other of claims) {
+        if (other.id !== claim.id && other.itemId === item.id && other.status === "Pending") {
+          other.status = "Rejected";
+        }
+      }
+    } else if (item.status === "Claim Pending"
+        && !claims.some((c) => c.itemId === item.id && c.status === "Pending")) {
+      item.status = "Open";
+    }
+  }
+  saveData();
+  renderAll();
+}
+
+/* ------------------------------------------------------------------- export */
+
+const csvCell = (value) => {
+  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  return /[",]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+};
+
+function download(filename, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
+function exportCsv(rows) {
+  const header = "ID,Type,Title,Category,Colour,Brand,Description,Location,Campus,Date,Reporter,RegistrationNo,Phone,Email,Status";
+  const lines = rows.map((i) => [i.id, i.type, i.title, i.category, i.colour, i.brand, i.description,
+    i.location, i.campus, i.date, i.reporterName, i.registrationNo, i.phone, i.email, i.status]
+    .map(csvCell).join(","));
+  download("lost-and-found-items.csv", [header, ...lines].join("\n"), "text/csv");
+}
+
+/* --------------------------------------------------------------------- tabs */
+
+function switchTab(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "tab-" + name));
+}
+
+function setRole(newRole) {
+  role = newRole;
+  $("roleBadge").textContent = role;
+  $("footerRole").textContent = "Signed in as " + role;
+  const isAdmin = role === "Administrator";
+  document.querySelectorAll(".admin-only").forEach((b) => { b.disabled = !isAdmin; });
+  $("adminNote").hidden = isAdmin;
+  $("claimAdminNote").hidden = isAdmin;
+  $("loginOverlay").hidden = true;
+}
+
+/* -------------------------------------------------------------------- wiring */
+
+function init() {
+  loadData();
+  fillSelect($("categoryFilter"), CATEGORIES, true);
+  fillSelect($("campusFilter"), CAMPUSES, true);
+  fillSelect($("formCategory"), CATEGORIES, false);
+  fillSelect($("formLocation"), LOCATIONS, false);
+  fillSelect($("formCampus"), CAMPUSES, false);
+  renderAll();
+
+  $("studentLogin").addEventListener("click", () => setRole("Student"));
+  $("adminLogin").addEventListener("click", () => {
+    if ($("loginUser").value.trim() === "admin" && $("loginPass").value === "admin123") {
+      setRole("Administrator");
+    } else {
+      $("loginError").hidden = false;
+    }
+  });
+  $("loginPass").addEventListener("keydown", (e) => { if (e.key === "Enter") $("adminLogin").click(); });
+
+  document.querySelectorAll(".tab").forEach((t) =>
+    t.addEventListener("click", () => switchTab(t.dataset.tab)));
+  document.querySelectorAll("[data-report]").forEach((b) =>
+    b.addEventListener("click", () => openItemForm(b.dataset.report, null)));
+  document.querySelectorAll("[data-close]").forEach((b) =>
+    b.addEventListener("click", () => { $(b.dataset.close).hidden = true; }));
+
+  for (const id of ["itemSearch", "typeFilter", "statusFilter", "categoryFilter", "campusFilter"]) {
+    $(id).addEventListener("input", renderItems);
+    $(id).addEventListener("change", renderItems);
+  }
+  for (const id of ["claimSearch", "claimStatusFilter"]) {
+    $(id).addEventListener("input", renderClaims);
+    $(id).addEventListener("change", renderClaims);
+  }
+
+  $("itemTable").addEventListener("click", (e) => {
+    const row = e.target.closest("tr[data-item]");
+    if (row) { selectedItemId = row.dataset.item; renderItems(); }
+  });
+  $("recentTable").addEventListener("click", (e) => {
+    const row = e.target.closest("tr[data-item]");
+    if (row) { selectedItemId = row.dataset.item; switchTab("items"); renderItems(); }
+  });
+  $("claimTable").addEventListener("click", (e) => {
+    const row = e.target.closest("tr[data-claim]");
+    if (row) { selectedClaimId = row.dataset.claim; renderClaims(); }
+  });
+
+  $("itemForm").addEventListener("submit", submitItemForm);
+  $("claimForm").addEventListener("submit", submitClaimForm);
+  $("claimBtn").addEventListener("click", openClaimForm);
+  $("matchBtn").addEventListener("click", showMatches);
+  $("editBtn").addEventListener("click", () => {
+    const item = findItem(selectedItemId);
+    if (item) openItemForm(item.type, item);
+    else showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
+  });
+  $("returnBtn").addEventListener("click", () => adminChangeStatus("Returned"));
+  $("closeBtn").addEventListener("click", () => adminChangeStatus("Closed"));
+  $("deleteBtn").addEventListener("click", deleteSelected);
+  $("exportBtn").addEventListener("click", () => exportCsv(visibleItems()));
+  $("approveBtn").addEventListener("click", () => decideClaim(true));
+  $("rejectBtn").addEventListener("click", () => decideClaim(false));
+  $("refreshReportBtn").addEventListener("click", renderAll);
+  $("saveReportBtn").addEventListener("click", () =>
+    download("lost-and-found-report.txt", buildReport(), "text/plain"));
+  $("exportAllBtn").addEventListener("click", () => exportCsv(items));
+  $("resetDataBtn").addEventListener("click", () => {
+    if (confirm("Reset everything back to the sample data? Your saved reports in this browser will be removed.")) {
+      seedData();
+      selectedItemId = null;
+      selectedClaimId = null;
+      saveData();
+      renderAll();
+    }
+  });
+}
+
+document.addEventListener("DOMContentLoaded", init);

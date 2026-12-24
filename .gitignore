@@ -1,0 +1,12 @@
+# Compiled Java output
+out/
+*.class
+
+# Runtime records created by the desktop application
+data/items.csv
+data/claims.csv
+data/activity.log.txt
+
+# Local screenshots and exports
+screenshots/
+*.log

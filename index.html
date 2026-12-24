@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>COMSATS University Islamabad - Lost and Found Management System</title>
+<meta name="description" content="Report lost items, hand in found items, search reports, get smart matches and claim belongings at COMSATS University Islamabad.">
+<link rel="icon" href="assets/comsats-logo.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- Welcome / login -->
+<div id="loginOverlay" class="overlay">
+  <div class="login-card">
+    <img class="login-logo" src="assets/comsats-logo.png" alt="COMSATS University Islamabad logo">
+    <p class="login-uni">COMSATS University Islamabad</p>
+    <h1>Lost and Found<br>Management System</h1>
+    <p class="login-sub">Report a lost item, hand in a found item, and get belongings back to their owners.</p>
+    <label>Administrator username
+      <input id="loginUser" type="text" value="admin" autocomplete="username">
+    </label>
+    <label>Administrator password
+      <input id="loginPass" type="password" placeholder="admin123" autocomplete="current-password">
+    </label>
+    <p id="loginError" class="error" hidden>Wrong username or password. For this project use <b>admin / admin123</b>, or continue as a student.</p>
+    <div class="login-actions">
+      <button id="studentLogin" class="btn secondary">Continue as Student</button>
+      <button id="adminLogin" class="btn primary">Login as Administrator</button>
+    </div>
+  </div>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <img src="assets/comsats-logo.png" alt="COMSATS University Islamabad logo">
+    <div>
+      <p class="brand-uni">COMSATS University Islamabad</p>
+      <h1>Lost and Found Management System</h1>
+      <p class="brand-sub">Helping students recover lost belongings across all COMSATS campuses</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <span id="roleBadge" class="role-badge">Student</span>
+    <button class="btn secondary" data-report="Lost">Report Lost Item</button>
+    <button class="btn primary" data-report="Found">Report Found Item</button>
+  </div>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab active" data-tab="dashboard">Dashboard</button>
+  <button class="tab" data-tab="items">Lost &amp; Found Items</button>
+  <button class="tab" data-tab="claims">Claims</button>
+  <button class="tab" data-tab="reports">Reports</button>
+  <button class="tab" data-tab="about">About COMSATS</button>
+</nav>
+
+<main>
+  <!-- Dashboard -->
+  <section id="tab-dashboard" class="page active">
+    <div class="stats" id="stats"></div>
+    <div class="dash-grid">
+      <div class="card">
+        <h2>Recent reports</h2>
+        <div class="table-wrap"><table id="recentTable"></table></div>
+      </div>
+      <aside class="card">
+        <h2>Reports by category</h2>
+        <div id="categoryBars"></div>
+        <div class="how">
+          <h3>How it works</h3>
+          <ol>
+            <li>Report the item you lost or found.</li>
+            <li>Search the list and check smart matches.</li>
+            <li>Claim with a private identifying detail.</li>
+            <li>The desk verifies and hands it over.</li>
+          </ol>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- Items -->
+  <section id="tab-items" class="page">
+    <div class="filters card">
+      <label>Search<input id="itemSearch" type="search" placeholder="Title, ID, place, name..."></label>
+      <label>Type<select id="typeFilter"><option>All</option><option>Lost</option><option>Found</option></select></label>
+      <label>Status<select id="statusFilter"><option>All</option><option>Open</option><option>Claim Pending</option><option>Returned</option><option>Closed</option></select></label>
+      <label>Category<select id="categoryFilter"></select></label>
+      <label>Campus<select id="campusFilter"></select></label>
+    </div>
+    <div class="split">
+      <div class="card table-card"><div class="table-wrap"><table id="itemTable"></table></div></div>
+      <aside class="card detail" id="itemDetail"></aside>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="claimBtn">Claim This Item</button>
+      <button class="btn secondary" id="matchBtn">Find Smart Matches</button>
+      <button class="btn secondary" id="editBtn">Edit</button>
+      <button class="btn secondary admin-only" id="returnBtn">Mark Returned</button>
+      <button class="btn secondary admin-only" id="closeBtn">Close Report</button>
+      <button class="btn secondary admin-only" id="deleteBtn">Delete</button>
+      <button class="btn secondary" id="exportBtn">Export Filtered CSV</button>
+      <span class="admin-note" id="adminNote">Administrator login is required to return, close or delete reports.</span>
+    </div>
+  </section>
+
+  <!-- Claims -->
+  <section id="tab-claims" class="page">
+    <div class="filters card">
+      <label>Search<input id="claimSearch" type="search" placeholder="Claimant, item, ID..."></label>
+      <label>Status<select id="claimStatusFilter"><option>All</option><option>Pending</option><option>Approved</option><option>Rejected</option></select></label>
+      <p class="filter-note">Approving a claim marks the item returned and rejects other pending claims on it.</p>
+    </div>
+    <div class="split">
+      <div class="card table-card"><div class="table-wrap"><table id="claimTable"></table></div></div>
+      <aside class="card detail" id="claimDetail"></aside>
+    </div>
+    <div class="actions">
+      <button class="btn primary admin-only" id="approveBtn">Approve Claim and Return Item</button>
+      <button class="btn secondary admin-only" id="rejectBtn">Reject Claim</button>
+      <span class="admin-note" id="claimAdminNote">Only the administrator can approve or reject claims.</span>
+    </div>
+  </section>
+
+  <!-- Reports -->
+  <section id="tab-reports" class="page">
+    <div class="card">
+      <h2>Administration summary report</h2>
+      <pre id="reportText" class="report"></pre>
+    </div>
+    <div class="actions">
+      <button class="btn secondary" id="refreshReportBtn">Refresh Report</button>
+      <button class="btn primary" id="saveReportBtn">Save Report as Text File</button>
+      <button class="btn secondary" id="exportAllBtn">Export All Items as CSV</button>
+      <button class="btn secondary" id="resetDataBtn">Reset to Sample Data</button>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section id="tab-about" class="page">
+    <div class="card about-grid">
+      <div class="about-left">
+        <img src="assets/comsats-logo.png" alt="COMSATS University Islamabad logo">
+        <p><b>COMSATS University Islamabad</b><br>Park Road, Tarlai Kalan, Islamabad, Pakistan<br>
+        <a href="https://www.comsats.edu.pk" target="_blank" rel="noopener">www.comsats.edu.pk</a></p>
+      </div>
+      <div class="about-text">
+        <h2>About the university</h2>
+        <p>COMSATS University Islamabad (CUI) is a public university with campuses in Islamabad, Lahore,
+        Abbottabad, Wah, Attock, Sahiwal and Vehari, plus a Virtual Campus. Its faculties cover Information
+        Science and Technology, Engineering, Business Administration, Sciences, Health Sciences, and
+        Architecture and Design.</p>
+        <h2>About this system</h2>
+        <p>Students lose phones, wallets, cards, keys and notes every week, and found items usually sit in a
+        drawer with no record. This system gives the university one organised lost and found desk:</p>
+        <ul>
+          <li>Report a lost or found item with category, colour, place and campus.</li>
+          <li>Search and filter every report instantly.</li>
+          <li>Smart matching scores lost reports against found reports.</li>
+          <li>Claim an item by describing a private identifying detail.</li>
+          <li>The administrator verifies the proof, approves the claim and the item is marked returned.</li>
+          <li>Dashboard statistics, category breakdown and exportable reports.</li>
+        </ul>
+        <h2>How it is built</h2>
+        <p>The original project is a <b>Java</b> desktop application (Swing, no external libraries) with
+        Model, Service, Storage and UI layers, saving records to CSV files. This browser edition runs the
+        same logic live on the web and saves records in your browser. Concepts used: OOP classes and enums,
+        ArrayList, arrays, loops, conditionals, methods, string handling, try-catch exception handling and File I/O.</p>
+        <h2>Developer</h2>
+        <p>Muhammad Naseer<br>GitHub: <a href="https://github.com/solohackerzorg" target="_blank" rel="noopener">github.com/solohackerzorg</a></p>
+        <h2>Administrator login for testing</h2>
+        <p>Username: <b>admin</b> &nbsp; Password: <b>admin123</b></p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>COMSATS University Islamabad &bull; Park Road, Tarlai Kalan, Islamabad &bull; Lost and Found Desk &bull; <span id="footerRole">Signed in as Student</span></footer>
+
+<!-- Report form modal -->
+<div id="itemModal" class="overlay" hidden>
+  <form class="modal" id="itemForm">
+    <div class="modal-head">
+      <img src="assets/comsats-logo.png" alt="">
+      <div><h2 id="itemFormTitle">Report a Found Item</h2><p>COMSATS University Islamabad &bull; Lost and Found Desk</p></div>
+      <button type="button" class="close-x" data-close="itemModal">&times;</button>
+    </div>
+    <div class="form-grid">
+      <label>Item title *<input name="title" required></label>
+      <label>Category *<select name="category" id="formCategory"></select></label>
+      <label>Colour<input name="colour"></label>
+      <label>Brand<input name="brand"></label>
+      <label class="wide">Description *<textarea name="description" rows="3" required></textarea></label>
+      <label><span id="locationLabel">Found at *</span><select name="location" id="formLocation"></select></label>
+      <label>Campus *<select name="campus" id="formCampus"></select></label>
+      <label>Date *<input name="date" type="date" required></label>
+      <label>Your full name *<input name="reporterName" required></label>
+      <label>Registration no. *<input name="registrationNo" placeholder="SP22-BCS-041" required></label>
+      <label>Mobile number *<input name="phone" placeholder="0300-1234567" required></label>
+      <label>Email *<input name="email" type="email" required></label>
+    </div>
+    <p class="error" id="itemFormError" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn secondary" data-close="itemModal">Cancel</button>
+      <button type="submit" class="btn primary" id="itemFormSubmit">Submit Report</button>
+    </div>
+  </form>
+</div>
+
+<!-- Claim modal -->
+<div id="claimModal" class="overlay" hidden>
+  <form class="modal" id="claimForm">
+    <div class="modal-head light">
+      <div><h2 id="claimTitle">Claim item</h2><p id="claimSub"></p></div>
+      <button type="button" class="close-x" data-close="claimModal">&times;</button>
+    </div>
+    <div class="form-grid">
+      <label>Your full name *<input name="claimantName" required></label>
+      <label>Registration no. *<input name="registrationNo" placeholder="SP22-BCS-041" required></label>
+      <label>Mobile number *<input name="phone" placeholder="0300-1234567" required></label>
+      <label>Email *<input name="email" type="email" required></label>
+      <label class="wide">Proof of ownership *
+        <textarea name="proof" rows="4" required placeholder="Describe a private detail only the owner would know, for example the lock-screen photo, a mark inside the bag, or the exact contents."></textarea>
+      </label>
+    </div>
+    <p class="error" id="claimFormError" hidden></p>
+    <div class="modal-actions">
+      <button type="button" class="btn secondary" data-close="claimModal">Cancel</button>
+      <button type="submit" class="btn primary">Submit Claim</button>
+    </div>
+  </form>
+</div>
+
+<!-- Matches / message modal -->
+<div id="messageModal" class="overlay" hidden>
+  <div class="modal">
+    <div class="modal-head light">
+      <div><h2 id="messageTitle">Smart matches</h2></div>
+      <button type="button" class="close-x" data-close="messageModal">&times;</button>
+    </div>
+    <div id="messageBody" class="message-body"></div>
+    <div class="modal-actions"><button class="btn primary" data-close="messageModal">OK</button></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
