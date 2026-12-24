@@ -190,8 +190,8 @@ function renderRecent() {
   const recent = [...items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   $("recentTable").innerHTML =
     "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
-    + recent.map((i) => `<tr data-item="${i.id}"><td>${i.id}</td><td>${pill(i.type)}</td><td>${esc(i.title)}</td>
-        <td>${esc(i.location)}</td><td>${esc(i.campus)}</td><td>${i.date}</td><td>${pill(i.status)}</td></tr>`).join("")
+    + recent.map((i) => `<tr data-item="${i.id}"><td data-label="ID">${i.id}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td>
+        <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${i.date}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
     + "</tbody>";
 }
 
@@ -211,8 +211,8 @@ function renderItems() {
     "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Category</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
     + (rows.length ? rows.map((i) =>
         `<tr data-item="${i.id}" class="${i.id === selectedItemId ? "selected" : ""}">
-           <td>${i.id}</td><td>${pill(i.type)}</td><td>${esc(i.title)}</td><td>${esc(i.category)}</td>
-           <td>${esc(i.location)}</td><td>${esc(i.campus)}</td><td>${i.date}</td><td>${pill(i.status)}</td></tr>`).join("")
+           <td data-label="ID">${i.id}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td><td data-label="Category">${esc(i.category)}</td>
+           <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${i.date}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
       : "<tr class='empty-row'><td colspan='8'>No reports match your search.</td></tr>")
     + "</tbody>";
   renderItemDetail();
@@ -248,8 +248,8 @@ function renderClaims() {
     + (rows.length ? rows.map((c) => {
         const item = findItem(c.itemId);
         return `<tr data-claim="${c.id}" class="${c.id === selectedClaimId ? "selected" : ""}">
-          <td>${c.id}</td><td>${c.itemId}</td><td>${esc(item ? item.title : "(deleted item)")}</td>
-          <td>${esc(c.claimantName)}</td><td>${esc(c.registrationNo)}</td><td>${c.date}</td><td>${pill(c.status)}</td></tr>`;
+          <td data-label="Claim ID">${c.id}</td><td data-label="Item ID">${c.itemId}</td><td data-label="Item">${esc(item ? item.title : "(deleted item)")}</td>
+          <td data-label="Claimant">${esc(c.claimantName)}</td><td data-label="Registration">${esc(c.registrationNo)}</td><td data-label="Date">${c.date}</td><td data-label="Status">${pill(c.status)}</td></tr>`;
       }).join("")
       : "<tr class='empty-row'><td colspan='7'>No claims match your search.</td></tr>")
     + "</tbody>";
