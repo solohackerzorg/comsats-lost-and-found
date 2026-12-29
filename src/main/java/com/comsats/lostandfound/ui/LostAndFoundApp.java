@@ -332,10 +332,12 @@ public class LostAndFoundApp extends JFrame {
         actions.add(delete);
         actions.add(export);
         if (!role.isAdmin()) {
+            edit.setEnabled(false);
             returned.setEnabled(false);
             close.setEnabled(false);
             delete.setEnabled(false);
-            JLabel note = new JLabel("Administrator login is required to return, close or delete reports.");
+            export.setEnabled(false);
+            JLabel note = new JLabel("Administrator login is required to edit, return, close, delete or export reports.");
             note.setFont(Theme.SMALL);
             note.setForeground(Theme.MUTED);
             actions.add(note);
@@ -451,6 +453,9 @@ public class LostAndFoundApp extends JFrame {
             exportItems();
             refreshItems();
         });
+        if (!role.isAdmin()) {
+            exportAll.setEnabled(false);
+        }
         actions.add(refresh);
         actions.add(saveReport);
         actions.add(exportAll);
@@ -859,11 +864,17 @@ public class LostAndFoundApp extends JFrame {
                 .append("Location: ").append(item.getLocation()).append('\n')
                 .append("Campus: ").append(item.getCampus()).append('\n')
                 .append("Date: ").append(item.getDate().format(Validators.DATE_FORMAT)).append("\n\n")
-                .append("Description\n").append(item.getDescription()).append("\n\n")
-                .append("Reported by\n")
-                .append(item.getReporterName()).append("  (").append(item.getRegistrationNo()).append(")\n")
-                .append(item.getPhone()).append('\n')
-                .append(item.getEmail()).append("\n\n");
+                .append("Description\n").append(item.getDescription()).append("\n\n");
+        if (role.isAdmin()) {
+            text.append("Reported by\n")
+                    .append(item.getReporterName()).append("  (")
+                    .append(item.getRegistrationNo()).append(")\n")
+                    .append(item.getPhone()).append('\n')
+                    .append(item.getEmail()).append("\n\n");
+        } else {
+            text.append("Reported by\n")
+                    .append("Contact details are visible to the administrator only.\n\n");
+        }
         if (matches.isEmpty()) {
             text.append("Smart matches: none yet.");
         } else {
@@ -892,11 +903,17 @@ public class LostAndFoundApp extends JFrame {
                     .append("\nItem status: ").append(item.getStatus().label());
         }
         text.append("\nClaimant: ").append(claim.getClaimantName())
-                .append("\nRegistration: ").append(claim.getRegistrationNo())
-                .append("\nPhone: ").append(claim.getPhone())
-                .append("\nEmail: ").append(claim.getEmail())
-                .append("\nClaim date: ").append(claim.getDate().format(Validators.DATE_FORMAT))
-                .append("\n\nProof of ownership\n").append(claim.getProof());
+                .append("\nClaim date: ").append(claim.getDate().format(Validators.DATE_FORMAT));
+        if (role.isAdmin()) {
+            text.append("\nRegistration: ").append(claim.getRegistrationNo())
+                    .append("\nPhone: ").append(claim.getPhone())
+                    .append("\nEmail: ").append(claim.getEmail())
+                    .append("\n\nProof of ownership\n").append(claim.getProof());
+        } else {
+            text.append("\n\nProof of ownership\n")
+                    .append("Visible to the administrator only, so no one can copy "
+                            + "another claimant's proof.");
+        }
         claimDetail.setText(text.toString());
         claimDetail.setCaretPosition(0);
     }

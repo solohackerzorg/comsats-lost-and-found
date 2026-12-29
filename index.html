@@ -6,6 +6,13 @@
 <title>COMSATS University Islamabad - Lost and Found Management System</title>
 <meta name="description" content="Report lost items, hand in found items, search reports, get smart matches and claim belongings at COMSATS University Islamabad.">
 <link rel="icon" href="assets/comsats-logo.png">
+<meta name="theme-color" content="#0b5fa5">
+<meta property="og:type" content="website">
+<meta property="og:title" content="COMSATS Lost and Found Management System">
+<meta property="og:description" content="Report lost items, hand in found items, search reports, get smart matches and claim belongings with proof of ownership at COMSATS University Islamabad.">
+<meta property="og:url" content="https://solohackerzorg.github.io/comsats-lost-and-found/">
+<meta property="og:image" content="https://solohackerzorg.github.io/comsats-lost-and-found/assets/comsats-logo.png">
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -48,11 +55,11 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="dashboard">Dashboard</button>
-  <button class="tab" data-tab="items">Lost &amp; Found Items</button>
-  <button class="tab" data-tab="claims">Claims</button>
-  <button class="tab" data-tab="reports">Reports</button>
-  <button class="tab" data-tab="about">About COMSATS</button>
+  <button class="tab active" data-tab="dashboard" aria-selected="true">Dashboard</button>
+  <button class="tab" data-tab="items" aria-selected="false">Lost &amp; Found Items</button>
+  <button class="tab" data-tab="claims" aria-selected="false">Claims</button>
+  <button class="tab" data-tab="reports" aria-selected="false">Reports</button>
+  <button class="tab" data-tab="about" aria-selected="false">About COMSATS</button>
 </nav>
 
 <main>
@@ -96,12 +103,12 @@
     <div class="actions">
       <button class="btn primary" id="claimBtn">Claim This Item</button>
       <button class="btn secondary" id="matchBtn">Find Smart Matches</button>
-      <button class="btn secondary" id="editBtn">Edit</button>
+      <button class="btn secondary admin-only" id="editBtn">Edit</button>
       <button class="btn secondary admin-only" id="returnBtn">Mark Returned</button>
       <button class="btn secondary admin-only" id="closeBtn">Close Report</button>
       <button class="btn secondary admin-only" id="deleteBtn">Delete</button>
-      <button class="btn secondary" id="exportBtn">Export Filtered CSV</button>
-      <span class="admin-note" id="adminNote">Administrator login is required to return, close or delete reports.</span>
+      <button class="btn secondary admin-only" id="exportBtn">Export Filtered CSV</button>
+      <span class="admin-note" id="adminNote">Administrator login is required to edit, return, close, delete or export reports.</span>
     </div>
   </section>
 
@@ -132,8 +139,8 @@
     <div class="actions">
       <button class="btn secondary" id="refreshReportBtn">Refresh Report</button>
       <button class="btn primary" id="saveReportBtn">Save Report as Text File</button>
-      <button class="btn secondary" id="exportAllBtn">Export All Items as CSV</button>
-      <button class="btn secondary" id="resetDataBtn">Reset to Sample Data</button>
+      <button class="btn secondary admin-only" id="exportAllBtn">Export All Items as CSV</button>
+      <button class="btn secondary admin-only" id="resetDataBtn">Reset to Sample Data</button>
     </div>
   </section>
 
@@ -179,7 +186,7 @@
 <footer>COMSATS University Islamabad &bull; Park Road, Tarlai Kalan, Islamabad &bull; Lost and Found Desk &bull; <span id="footerRole">Signed in as Student</span></footer>
 
 <!-- Report form modal -->
-<div id="itemModal" class="overlay" hidden>
+<div id="itemModal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="itemFormTitle">
   <form class="modal" id="itemForm">
     <div class="modal-head">
       <img src="assets/comsats-logo.png" alt="">
@@ -209,7 +216,7 @@
 </div>
 
 <!-- Claim modal -->
-<div id="claimModal" class="overlay" hidden>
+<div id="claimModal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="claimTitle">
   <form class="modal" id="claimForm">
     <div class="modal-head light">
       <div><h2 id="claimTitle">Claim item</h2><p id="claimSub"></p></div>
@@ -233,7 +240,7 @@
 </div>
 
 <!-- Matches / message modal -->
-<div id="messageModal" class="overlay" hidden>
+<div id="messageModal" class="overlay" hidden role="dialog" aria-modal="true" aria-labelledby="messageTitle">
   <div class="modal">
     <div class="modal-head light">
       <div><h2 id="messageTitle">Smart matches</h2></div>

@@ -35,14 +35,13 @@ public final class Validators {
             return false;
         }
         String value = email.trim();
-        int at = value.indexOf('@');
-        int dot = value.lastIndexOf('.');
-        return at > 0 && dot > at + 1 && dot < value.length() - 1 && !value.contains(" ");
+        return value.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+");
     }
 
     /**
      * COMSATS registration numbers look like SP21-BCS-001 or FA22-BSE-045.
-     * The check stays a little flexible so staff IDs also pass.
+     * Staff IDs in the sample data look like STAFF-009. Anything else is
+     * rejected, so a random word can no longer pass as a registration no.
      */
     public static boolean isValidRegistrationNo(String registrationNo) {
         if (isBlank(registrationNo)) {
@@ -50,7 +49,7 @@ public final class Validators {
         }
         String value = registrationNo.trim().toUpperCase();
         return value.matches("[A-Z]{2}[0-9]{2}-[A-Z]{2,4}-[0-9]{3}")
-                || value.matches("[A-Z0-9-]{4,20}");
+                || value.matches("STAFF-[0-9]{3}");
     }
 
     /** Parses yyyy-MM-dd and rejects future dates. Returns null when invalid. */

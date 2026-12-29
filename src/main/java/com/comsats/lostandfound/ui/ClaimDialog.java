@@ -155,6 +155,13 @@ public class ClaimDialog extends JDialog {
         savedClaim = service.addClaim(item.getId(), nameField.getText(),
                 registrationField.getText(), phoneField.getText(), emailField.getText(),
                 proofArea.getText());
+        if (savedClaim == null) {
+            JOptionPane.showMessageDialog(this,
+                    "This claim could not be accepted. You may already have a pending "
+                            + "claim on this item, or the item is no longer available.",
+                    "Claim not accepted", JOptionPane.WARNING_MESSAGE);
+            return;
+        }
         dispose();
     }
 

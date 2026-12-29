@@ -27,8 +27,10 @@ let claimItemId = null;
 const $ = (id) => document.getElementById(id);
 const esc = (text) => String(text ?? "").replace(/[&<>"']/g,
   (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const today = () => new Date().toISOString().slice(0, 10);
-const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.toISOString().slice(0, 10); };
+const localDate = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
+  + "-" + String(d.getDate()).padStart(2, "0");
+const today = () => localDate(new Date());
+const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return localDate(d); };
 const pill = (text) => `<span class="pill ${text.toLowerCase().replace(/\s+/g, "-")}">${esc(text)}</span>`;
 
 /* ------------------------------------------------------------------ data */
@@ -54,11 +56,24 @@ function seedData() {
   ];
 }
 
+const isRecord = (r, fields) => r && typeof r === "object"
+  && fields.every((f) => typeof r[f] === "string" && r[f].trim() !== "");
+const validDateText = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(t));
+
 function loadData() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (saved && Array.isArray(saved.items) && Array.isArray(saved.claims)) {
-      items = saved.items; claims = saved.claims; return;
+      const seenItems = new Set();
+      items = saved.items.filter((i) => isRecord(i, ["id", "type", "title", "category",
+        "location", "campus", "date", "reporterName", "status"])
+        && (i.type === "Lost" || i.type === "Found") && validDateText(i.date)
+        && !seenItems.has(i.id) && seenItems.add(i.id));
+      const seenClaims = new Set();
+      claims = saved.claims.filter((c) => isRecord(c, ["id", "itemId", "claimantName",
+        "registrationNo", "proof", "date", "status"]) && validDateText(c.date)
+        && !seenClaims.has(c.id) && seenClaims.add(c.id));
+      if (items.length || claims.length) return;
     }
   } catch (e) { /* damaged storage: fall back to sample data */ }
   seedData();
@@ -94,9 +109,9 @@ const validPhone = (phone) => {
   if (digits.startsWith("92") && digits.length === 12) digits = "0" + digits.slice(2);
   return (digits.length === 11 && digits.startsWith("03")) || (digits.length === 10 && digits.startsWith("0"));
 };
-const validEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim());
+const validEmail = (email) => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(String(email).trim());
 const validRegNo = (reg) => /^[A-Z]{2}[0-9]{2}-[A-Z]{2,4}-[0-9]{3}$/i.test(String(reg).trim())
-  || /^[A-Z0-9-]{4,20}$/i.test(String(reg).trim());
+  || /^STAFF-[0-9]{3}$/i.test(String(reg).trim());
 
 function validatePerson(data) {
   if (!data.name.trim()) return "Please enter your full name.";
@@ -115,11 +130,14 @@ function meaningfulWords(text) {
 }
 
 function findMatches(source) {
-  const sourceWords = meaningfulWords(source.title + " " + source.description);
+  const sourceWords = meaningfulWords(source.title + " " + source.description + " " + (source.brand || ""));
   const matches = [];
   for (const candidate of items) {
     if (candidate.id === source.id || candidate.type === source.type
         || candidate.status === "Returned" || candidate.status === "Closed") continue;
+    const lostDate = source.type === "Lost" ? source.date : candidate.date;
+    const foundDate = source.type === "Found" ? source.date : candidate.date;
+    if (foundDate < lostDate) continue; // cannot be found before it was lost
     let score = 0;
     const reasons = [];
     if (candidate.category === source.category) { score += 30; reasons.push("same category"); }
@@ -235,7 +253,9 @@ function renderItemDetail() {
         Campus&nbsp;&nbsp;${esc(item.campus)}<br>
         Date&nbsp;&nbsp;${item.date}</p>
      <p><b>Description</b><br>${esc(item.description)}</p>
-     <p><b>Reported by</b><br>${esc(item.reporterName)} (${esc(item.registrationNo)})<br>${esc(item.phone)}<br>${esc(item.email)}</p>
+     ${role === "Administrator"
+        ? `<p><b>Reported by</b><br>${esc(item.reporterName)} (${esc(item.registrationNo)})<br>${esc(item.phone)}<br>${esc(item.email)}</p>`
+        : "<p><b>Reported by</b><br>Contact details are visible to the administrator only.</p>"}
      <p>${matches.length
         ? `Smart matches: ${matches.length} possible. Best is ${matches[0].item.id} (${matches[0].score}%).`
         : "Smart matches: none yet."}</p>`;
@@ -269,11 +289,13 @@ function renderClaimDetail() {
      <p>Item&nbsp;&nbsp;${claim.itemId}${item ? " - " + esc(item.title) : ""}<br>
         ${item ? "Item status&nbsp;&nbsp;" + pill(item.status) + "<br>" : ""}
         Claimant&nbsp;&nbsp;${esc(claim.claimantName)}<br>
-        Registration&nbsp;&nbsp;${esc(claim.registrationNo)}<br>
-        Phone&nbsp;&nbsp;${esc(claim.phone)}<br>
-        Email&nbsp;&nbsp;${esc(claim.email)}<br>
         Claim date&nbsp;&nbsp;${claim.date}</p>
-     <p><b>Proof of ownership</b><br>${esc(claim.proof)}</p>`;
+     ${role === "Administrator"
+        ? `<p>Registration&nbsp;&nbsp;${esc(claim.registrationNo)}<br>
+        Phone&nbsp;&nbsp;${esc(claim.phone)}<br>
+        Email&nbsp;&nbsp;${esc(claim.email)}</p>
+     <p><b>Proof of ownership</b><br>${esc(claim.proof)}</p>`
+        : "<p><b>Proof of ownership</b><br>Visible to the administrator only, so no one can copy another claimant's proof.</p>"}`;
 }
 
 function buildReport() {
@@ -412,9 +434,16 @@ function submitClaimForm(event) {
     $("claimFormError").hidden = false;
     return;
   }
+  const regNo = data.registrationNo.trim().toUpperCase();
+  if (claims.some((c) => c.itemId === claimItemId && c.status === "Pending"
+      && c.registrationNo.toUpperCase() === regNo)) {
+    $("claimFormError").textContent = "You already have a pending claim on this item. The desk will contact you after verification.";
+    $("claimFormError").hidden = false;
+    return;
+  }
   const claim = {
     id: nextClaimId(), itemId: claimItemId, claimantName: data.claimantName.trim(),
-    registrationNo: data.registrationNo.trim().toUpperCase(), phone: data.phone.trim(),
+    registrationNo: regNo, phone: data.phone.trim(),
     email: data.email.trim().toLowerCase(), proof: data.proof.trim(), date: today(), status: "Pending"
   };
   claims.unshift(claim);
@@ -500,7 +529,8 @@ function decideClaim(approved) {
 /* ------------------------------------------------------------------- export */
 
 const csvCell = (value) => {
-  const text = String(value ?? "").replace(/\s+/g, " ").trim();
+  let text = String(value ?? "").replace(/\s+/g, " ").trim();
+  if (/^[=+\-@]/.test(text)) text = "'" + text; // stop spreadsheet formula injection
   return /[",]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
 };
 
@@ -524,7 +554,7 @@ function exportCsv(rows) {
 /* --------------------------------------------------------------------- tabs */
 
 function switchTab(name) {
-  document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === name));
+  document.querySelectorAll(".tab").forEach((t) => { const on = t.dataset.tab === name; t.classList.toggle("active", on); t.setAttribute("aria-selected", String(on)); });
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("active", p.id === "tab-" + name));
 }
 
@@ -537,6 +567,7 @@ function setRole(newRole) {
   $("adminNote").hidden = isAdmin;
   $("claimAdminNote").hidden = isAdmin;
   $("loginOverlay").hidden = true;
+  renderAll();
 }
 
 /* -------------------------------------------------------------------- wiring */
@@ -619,4 +650,14 @@ function init() {
   });
 }
 
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    for (const id of ["itemModal", "claimModal", "messageModal"]) $(id).hidden = true;
+  }
+});
 document.addEventListener("DOMContentLoaded", init);
+if (typeof module !== "undefined" && module.exports) {
+  module.exports = { validPhone, validEmail, validRegNo, csvCell, meaningfulWords,
+    findMatches, today, localDate,
+    _setData: (i, c) => { items = i; claims = c; } };
+}

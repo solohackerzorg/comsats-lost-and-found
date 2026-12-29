@@ -29,6 +29,22 @@ public final class CsvUtil {
         return line.toString();
     }
 
+    /**
+     * Like {@link #toLine} but for files a person opens in a spreadsheet:
+     * a field starting with =, +, - or @ is prefixed with an apostrophe so
+     * Excel/Sheets cannot run it as a formula (CSV injection). Storage files
+     * keep using toLine so saved records round-trip unchanged.
+     */
+    public static String toExportLine(String... fields) {
+        String[] safe = new String[fields.length];
+        for (int i = 0; i < fields.length; i++) {
+            String value = fields[i] == null ? "" : fields[i].trim();
+            safe[i] = !value.isEmpty() && "=+-@".indexOf(value.charAt(0)) >= 0
+                    ? "'" + value : fields[i];
+        }
+        return toLine(safe);
+    }
+
     /** Quotes one field if it contains a comma, quote or new line. */
     public static String escape(String field) {
         if (field == null) {

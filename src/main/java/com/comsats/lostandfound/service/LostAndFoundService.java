@@ -166,17 +166,36 @@ public class LostAndFoundService {
 
     // ------------------------------------------------------------------ claims
 
+    /**
+     * Files a claim, or returns null when the claim cannot be accepted:
+     * the item does not exist, is not a found item, is already returned or
+     * closed, or the same registration number already has a pending claim
+     * on it (one person, one pending claim per item).
+     */
     public Claim addClaim(String itemId, String claimantName, String registrationNo,
                           String phone, String email, String proof) {
+        Item target = findItem(itemId);
+        String regNo = Validators.clean(registrationNo).toUpperCase();
+        if (target == null || target.getType() != ItemType.FOUND
+                || target.getStatus() == ItemStatus.RETURNED
+                || target.getStatus() == ItemStatus.CLOSED) {
+            return null;
+        }
+        for (Claim existing : claims) {
+            if (existing.getItemId().equalsIgnoreCase(itemId)
+                    && existing.getStatus() == ClaimStatus.PENDING
+                    && existing.getRegistrationNo().equalsIgnoreCase(regNo)) {
+                return null;
+            }
+        }
         Claim claim = new Claim(nextClaimId(), itemId, Validators.clean(claimantName),
                 Validators.clean(registrationNo).toUpperCase(), Validators.clean(phone),
                 Validators.clean(email).toLowerCase(), Validators.clean(proof),
                 LocalDate.now(), ClaimStatus.PENDING);
         claims.add(0, claim);
 
-        Item item = findItem(itemId);
-        if (item != null && item.getStatus() == ItemStatus.OPEN) {
-            item.setStatus(ItemStatus.CLAIM_PENDING);
+        if (target.getStatus() == ItemStatus.OPEN) {
+            target.setStatus(ItemStatus.CLAIM_PENDING);
         }
         saveQuietly();
         storage.log("Claim filed: " + claim.getId() + " on item " + itemId
@@ -189,6 +208,15 @@ public class LostAndFoundService {
      * pending claim on the same item, so one item can never be given twice.
      */
     public void decideClaim(Claim claim, boolean approved) {
+        if (claim.getStatus() != ClaimStatus.PENDING) {
+            return; // already decided: a claim is decided exactly once
+        }
+        Item decidedItem = findItem(claim.getItemId());
+        if (approved && decidedItem != null
+                && (decidedItem.getStatus() == ItemStatus.RETURNED
+                || decidedItem.getStatus() == ItemStatus.CLOSED)) {
+            return; // the item is already gone; it cannot be handed over twice
+        }
         claim.setStatus(approved ? ClaimStatus.APPROVED : ClaimStatus.REJECTED);
         Item item = findItem(claim.getItemId());
         if (item != null) {
@@ -247,7 +275,8 @@ public class LostAndFoundService {
      */
     public List<MatchResult> findMatches(Item source) {
         List<MatchResult> matches = new ArrayList<>();
-        Set<String> sourceWords = meaningfulWords(source.getTitle() + " " + source.getDescription());
+        Set<String> sourceWords = meaningfulWords(source.getTitle() + " " + source.getDescription()
+                + " " + source.getBrand());
 
         for (Item candidate : items) {
             if (candidate.getId().equals(source.getId())
@@ -255,6 +284,13 @@ public class LostAndFoundService {
                     || candidate.getStatus() == ItemStatus.RETURNED
                     || candidate.getStatus() == ItemStatus.CLOSED) {
                 continue;
+            }
+            LocalDate lostDate = source.getType() == ItemType.LOST
+                    ? source.getDate() : candidate.getDate();
+            LocalDate foundDate = source.getType() == ItemType.FOUND
+                    ? source.getDate() : candidate.getDate();
+            if (foundDate.isBefore(lostDate)) {
+                continue; // an item cannot be found before it was lost
             }
 
             int score = 0;
@@ -370,7 +406,7 @@ public class LostAndFoundService {
             writer.write(CsvStorage.ITEMS_HEADER);
             writer.newLine();
             for (Item item : rows) {
-                writer.write(CsvUtil.toLine(item.getId(), item.getType().label(), item.getTitle(),
+                writer.write(CsvUtil.toExportLine(item.getId(), item.getType().label(), item.getTitle(),
                         item.getCategory(), item.getColour(), item.getBrand(), item.getDescription(),
                         item.getLocation(), item.getCampus(),
                         item.getDate().format(Validators.DATE_FORMAT), item.getReporterName(),

@@ -34,7 +34,7 @@ handed in. This system gives the university one organised lost and found desk.
 | Smart matching | Every lost report is scored against found reports (category, shared words, colour, location, campus, date closeness) |
 | Proof-based claims | The claimant describes a private identifying detail only the real owner would know |
 | Administrator approval | The desk verifies the proof, approves the claim, the item is marked returned and rival claims are rejected automatically |
-| Roles | Students report, search and claim. The administrator can also approve claims, mark items returned, close and delete reports |
+| Roles | Students report, search and claim. The administrator can also edit reports, approve claims, mark items returned, close, delete and export reports. Reporter contact details and claim proof are visible to the administrator only, so no one can copy another claimant's proof |
 | Dashboard | Total, lost, found, returned, pending claims, recovery rate, recent reports and category breakdown |
 | Reports | Administration summary report, CSV export of filtered or all items |
 | Persistence | Java version saves to CSV files with an activity log. Browser version saves in the browser (localStorage) |
@@ -95,8 +95,16 @@ javac -d out $(find src -name "*.java")
 java -cp out com.comsats.lostandfound.SelfTest
 ```
 
-The test covers CSV quoting, validation, smart matching, the full claim approval flow,
-rejection of rival claims, reloading records from disk and report generation (24 checks).
+The test covers CSV quoting and formula-safe export, validation, smart matching
+(including the rule that an item found before it was lost cannot match), the full
+claim approval flow, duplicate-claim and double-decision guards, rejection of rival
+claims, reloading records from disk and report generation (36 checks).
+
+The browser edition has its own regression tests:
+
+```bash
+node --test tests/app.test.cjs
+```
 
 ## How it is built
 

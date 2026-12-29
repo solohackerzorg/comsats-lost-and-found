@@ -85,6 +85,39 @@ public class SelfTest {
         check(reloaded.buildSummaryReport().contains("COMSATS University Islamabad"),
                 "summary report is generated");
 
+        // Guards added in the cycle 2 scan.
+        check(service.addClaim(found.getId(), "Late Student", "SP22-BCS-777",
+                "0300-1111111", "late@example.com", "Mine.") == null,
+                "claim on a returned item is refused");
+        Item keys = service.addItem(ItemType.FOUND, "Brass keys", "Keys", "Gold", "",
+                "Brass keys on a ring.", "Main Gate", "Islamabad", LocalDate.now(),
+                "Finder", "SP22-BCS-002", "0300-7654321", "finder@example.com");
+        Claim first = service.addClaim(keys.getId(), "Owner", "SP22-BCS-010",
+                "0300-2222222", "owner@example.com", "Ring has a blue bead.");
+        check(first != null, "first claim on an open found item is accepted");
+        check(service.addClaim(keys.getId(), "Owner Again", "sp22-bcs-010",
+                "0300-2222222", "owner@example.com", "Same person again.") == null,
+                "duplicate pending claim from the same registration number is refused");
+        service.decideClaim(first, false);
+        service.decideClaim(first, true);
+        check(first.getStatus() == ClaimStatus.REJECTED,
+                "a decided claim cannot be decided again");
+        Item oldFound = service.addItem(ItemType.FOUND, "Black wallet", "Wallet / Purse",
+                "Black", "", "Black leather wallet.", "Main Library", "Islamabad",
+                LocalDate.now().minusDays(19), "Finder", "SP22-BCS-002",
+                "0300-7654321", "finder@example.com");
+        Item newLost = service.addItem(ItemType.LOST, "Black wallet", "Wallet / Purse",
+                "Black", "", "Black leather wallet.", "Main Library", "Islamabad",
+                LocalDate.now(), "Owner", "SP22-BCS-010",
+                "0300-2222222", "owner@example.com");
+        check(service.findMatches(newLost).stream()
+                        .noneMatch(m -> m.item().getId().equals(oldFound.getId())),
+                "an item found before it was lost does not match");
+        check(CsvUtil.toExportLine("=2+5+cmd").startsWith("'="),
+                "CSV export neutralises spreadsheet formulas");
+        check(CsvUtil.toLine("=2+5").equals("=2+5"),
+                "storage CSV still round-trips values unchanged");
+
         check(service.deleteItem(lost.getId()), "item can be deleted");
         check(service.findItem(lost.getId()) == null, "deleted item is gone");
 
@@ -106,6 +139,11 @@ public class SelfTest {
         check(Validators.isValidEmail("student@comsats.edu.pk"), "valid email accepted");
         check(!Validators.isValidEmail("student@"), "broken email rejected");
         check(Validators.isValidRegistrationNo("SP22-BCS-041"), "registration number accepted");
+        check(Validators.isValidRegistrationNo("STAFF-009"), "staff ID accepted");
+        check(!Validators.isValidRegistrationNo("ABCD"), "random word is not a registration number");
+        check(!Validators.isValidRegistrationNo("----"), "dashes are not a registration number");
+        check(!Validators.isValidEmail("a@b..c"), "email with empty domain part rejected");
+        check(!Validators.isValidEmail("a@@b.com"), "email with two @ signs rejected");
         check(Validators.parsePastOrToday("2999-01-01") == null, "future date rejected");
         check(Validators.parsePastOrToday("not-a-date") == null, "garbage date rejected");
     }
