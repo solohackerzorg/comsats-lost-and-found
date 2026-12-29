@@ -1,6 +1,7 @@
 # Compiled Java output
 out/
 *.class
+*.jar
 
 # Runtime records created by the desktop application
 data/items.csv
@@ -10,3 +11,13 @@ data/activity.log.txt
 # Local screenshots and exports
 screenshots/
 *.log
+
+# Operating system and editor files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.iml
+
+# Node (browser edition tests need no installed dependencies)
+node_modules/
