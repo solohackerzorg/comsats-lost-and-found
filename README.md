@@ -2,7 +2,7 @@
 
 <img src="assets/comsats-logo.png" alt="COMSATS University Islamabad logo" width="150">
 
-# COMSATS Lost and Found Management System
+# COMSATS Lost and Found Management System: Report, Search, Smart-Match and Claim Lost Items
 
 **COMSATS University Islamabad**
 
@@ -145,6 +145,25 @@ Java concepts used, as required by the course project:
 
 Matches scoring 35 or more are shown, best first, with the reasons listed so the desk can judge quickly.
 
+
+## Frequently asked questions
+
+### How does the COMSATS Lost and Found system work?
+
+A student reports a lost item or hands in a found item with its category, colour, location and campus. The system scores every lost report against found reports using category, shared words, colour, location, campus and date closeness, then shows the best smart matches first.
+
+### How does a student claim a found item?
+
+The claimant describes a private identifying detail only the real owner would know. The administrator verifies that proof, approves the claim, and the item is marked returned. Reporter contact details and claim proof are visible to the administrator only.
+
+### Which COMSATS campuses does it cover?
+
+Islamabad, Lahore, Abbottabad, Wah, Attock, Sahiwal, Vehari and the Virtual Campus.
+
+### Is there a Java desktop version as well as the browser version?
+
+Yes. The Java 17 desktop application (Swing, no external libraries) saves records to CSV files, and the browser edition runs the same rules live on GitHub Pages with local storage.
+
 ## Methodology
 
 The complete methodology (problem analysis, requirements, architecture, data design, matching
@@ -153,8 +172,10 @@ algorithm, validation, testing, limitations and future work) is in
 
 ## Developer
 
-**Muhammad Naseer**
+**Muhammad Naseer**, founder of [ASTRIV](https://solohackerzorg.github.io/astriv/), an education and technology ecosystem and agency in Islamabad, Pakistan.
 GitHub: [github.com/solohackerzorg](https://github.com/solohackerzorg)
+
+Related open source projects: [CertVerify](https://github.com/solohackerzorg/certverify) (certificate verification with signed tokens and QR codes) and [ScamCheck Pakistan](https://github.com/solohackerzorg/scamcheck-pakistan) (scam message checker).
 
 COMSATS University Islamabad, Park Road, Tarlai Kalan, Islamabad, Pakistan.
 The university emblem belongs to COMSATS University Islamabad and is used here to identify the

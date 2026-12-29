@@ -3,16 +3,86 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>COMSATS University Islamabad - Lost and Found Management System</title>
-<meta name="description" content="Report lost items, hand in found items, search reports, get smart matches and claim belongings at COMSATS University Islamabad.">
+<title>COMSATS Lost and Found Management System — Report, Search and Claim Lost Items</title>
+<meta name="description" content="Lost and found management system for COMSATS University Islamabad: report lost or found items, search every report, get smart matches and claim belongings with proof of ownership. Java desktop app and live browser version.">
 <link rel="icon" href="assets/comsats-logo.png">
 <meta name="theme-color" content="#0b5fa5">
 <meta property="og:type" content="website">
-<meta property="og:title" content="COMSATS Lost and Found Management System">
-<meta property="og:description" content="Report lost items, hand in found items, search reports, get smart matches and claim belongings with proof of ownership at COMSATS University Islamabad.">
+<meta property="og:title" content="COMSATS Lost and Found Management System — Report, Search and Claim Lost Items">
+<meta property="og:description" content="Lost and found management system for COMSATS University Islamabad: report lost or found items, search every report, get smart matches and claim belongings with proof of ownership. Java desktop app and live browser version.">
 <meta property="og:url" content="https://solohackerzorg.github.io/comsats-lost-and-found/">
 <meta property="og:image" content="https://solohackerzorg.github.io/comsats-lost-and-found/assets/comsats-logo.png">
 <meta name="twitter:card" content="summary">
+<link rel="canonical" href="https://solohackerzorg.github.io/comsats-lost-and-found/">
+<meta name="robots" content="index, follow">
+<meta name="author" content="Muhammad Naseer">
+<meta property="og:site_name" content="COMSATS Lost and Found Management System">
+<meta property="og:image" content="https://solohackerzorg.github.io/comsats-lost-and-found/assets/comsats-logo.png">
+<meta name="twitter:image" content="https://solohackerzorg.github.io/comsats-lost-and-found/assets/comsats-logo.png">
+<meta name="twitter:title" content="COMSATS Lost and Found Management System — Report, Search and Claim Lost Items">
+<meta name="twitter:description" content="Lost and found management system for COMSATS University Islamabad: report lost or found items, search every report, get smart matches and claim belongings with proof of ownership. Java desktop app and live browser version.">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "COMSATS Lost and Found Management System",
+  "applicationCategory": "BusinessApplication",
+  "operatingSystem": "Web browser",
+  "url": "https://solohackerzorg.github.io/comsats-lost-and-found/",
+  "description": "Lost and found management system for COMSATS University Islamabad: report lost or found items, search every report, get smart matches and claim belongings with proof of ownership. Java desktop app and live browser version.",
+  "author": {
+    "@type": "Person",
+    "name": "Muhammad Naseer",
+    "url": "https://github.com/solohackerzorg"
+  },
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "codeRepository": "https://github.com/solohackerzorg/comsats-lost-and-found"
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How does the COMSATS Lost and Found system work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A student reports a lost item or hands in a found item with its category, colour, location and campus. The system scores every lost report against found reports using category, shared words, colour, location, campus and date closeness, then shows the best smart matches first."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How does a student claim a found item?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The claimant describes a private identifying detail only the real owner would know. The administrator verifies that proof, approves the claim, and the item is marked returned. Reporter contact details and claim proof are visible to the administrator only."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Which COMSATS campuses does it cover?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Islamabad, Lahore, Abbottabad, Wah, Attock, Sahiwal, Vehari and the Virtual Campus."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Is there a Java desktop version as well as the browser version?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The Java 17 desktop application (Swing, no external libraries) saves records to CSV files, and the browser edition runs the same rules live on GitHub Pages with local storage."
+      }
+    }
+  ]
+}
+</script>
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -180,6 +250,13 @@
         <p>Username: <b>admin</b> &nbsp; Password: <b>admin123</b></p>
       </div>
     </div>
+  </section>
+  <section aria-labelledby="faq-h" style="max-width:900px;margin:24px auto;padding:0 16px">
+    <h2 id="faq-h">Lost and found questions</h2>
+    <article><h3>How does the COMSATS Lost and Found system work?</h3><p>A student reports a lost item or hands in a found item with its category, colour, location and campus. The system scores every lost report against found reports using category, shared words, colour, location, campus and date closeness, then shows the best smart matches first.</p></article>
+    <article><h3>How does a student claim a found item?</h3><p>The claimant describes a private identifying detail only the real owner would know. The administrator verifies that proof, approves the claim, and the item is marked returned. Reporter contact details and claim proof are visible to the administrator only.</p></article>
+    <article><h3>Which COMSATS campuses does it cover?</h3><p>Islamabad, Lahore, Abbottabad, Wah, Attock, Sahiwal, Vehari and the Virtual Campus.</p></article>
+    <article><h3>Is there a Java desktop version as well as the browser version?</h3><p>Yes. The Java 17 desktop application (Swing, no external libraries) saves records to CSV files, and the browser edition runs the same rules live on GitHub Pages with local storage.</p></article>
   </section>
 </main>
 

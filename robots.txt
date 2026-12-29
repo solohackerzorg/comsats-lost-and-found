@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://solohackerzorg.github.io/comsats-lost-and-found/sitemap.xml
