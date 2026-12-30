@@ -136,7 +136,7 @@ public class SelfTest {
                         && service.searchClaims("SP22-BCS-998", "All").isEmpty(),
                 "student claim search cannot probe phone or registration number");
         check(service.searchClaims("0300-6666666", "All", true)
-                        .stream().anyMatch(claim -> claim.getId().equals(privateClaim.getId())),
+                        .stream().anyMatch(c -> c.getId().equals(privateClaim.getId())),
                 "administrator claim search can use the phone number");
         boolean tempLeftBehind;
         try (java.util.stream.Stream<Path> files = Files.list(temp)) {
