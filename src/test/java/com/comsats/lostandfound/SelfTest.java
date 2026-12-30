@@ -118,6 +118,33 @@ public class SelfTest {
         check(CsvUtil.toLine("=2+5").equals("=2+5"),
                 "storage CSV still round-trips values unchanged");
 
+        // Privacy: search must not index administrator-only contact fields.
+        Item privateItem = service.addItem(ItemType.FOUND, "Green scarf", "Clothing", "Green",
+                "", "Green scarf left in the auditorium.", "Auditorium", "Islamabad",
+                LocalDate.now(), "Zebra Reporter", "SP22-BCS-999",
+                "0300-7777777", "zebra@example.com");
+        check(service.searchItems("SP22-BCS-999", "All", "All", "All", "All").isEmpty()
+                        && service.searchItems("Zebra Reporter", "All", "All", "All", "All").isEmpty(),
+                "student search cannot probe reporter name or registration number");
+        check(service.searchItems("SP22-BCS-999", "All", "All", "All", "All", true)
+                        .stream().anyMatch(item -> item.getId().equals(privateItem.getId())),
+                "administrator search can use the registration number");
+        Claim privateClaim = service.addClaim(privateItem.getId(), "Scarf Owner",
+                "SP22-BCS-998", "0300-6666666", "owner2@example.com", "Initials on the tag.");
+        check(privateClaim != null
+                        && service.searchClaims("0300-6666666", "All").isEmpty()
+                        && service.searchClaims("SP22-BCS-998", "All").isEmpty(),
+                "student claim search cannot probe phone or registration number");
+        check(service.searchClaims("0300-6666666", "All", true)
+                        .stream().anyMatch(claim -> claim.getId().equals(privateClaim.getId())),
+                "administrator claim search can use the phone number");
+        boolean tempLeftBehind;
+        try (java.util.stream.Stream<Path> files = Files.list(temp)) {
+            tempLeftBehind = files.anyMatch(
+                    file -> file.getFileName().toString().endsWith(".tmp"));
+        }
+        check(!tempLeftBehind, "atomic CSV saves leave no temporary files behind");
+
         check(service.deleteItem(lost.getId()), "item can be deleted");
         check(service.findItem(lost.getId()) == null, "deleted item is gone");
 

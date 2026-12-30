@@ -12,8 +12,10 @@ import java.io.BufferedReader;
 import java.io.BufferedWriter;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -91,7 +93,8 @@ public class CsvStorage {
 
     public void saveItems(List<Item> items) throws IOException {
         Files.createDirectories(dataFolder);
-        try (BufferedWriter writer = Files.newBufferedWriter(itemsFile, StandardCharsets.UTF_8)) {
+        Path tempFile = itemsFile.resolveSibling(itemsFile.getFileName() + ".tmp");
+        try (BufferedWriter writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
             writer.write(ITEMS_HEADER);
             writer.newLine();
             for (Item item : items) {
@@ -104,6 +107,7 @@ public class CsvStorage {
                 writer.newLine();
             }
         }
+        replaceAtomically(tempFile, itemsFile);
     }
 
     // ----------------------------------------------------------------- claims
@@ -140,7 +144,8 @@ public class CsvStorage {
 
     public void saveClaims(List<Claim> claims) throws IOException {
         Files.createDirectories(dataFolder);
-        try (BufferedWriter writer = Files.newBufferedWriter(claimsFile, StandardCharsets.UTF_8)) {
+        Path tempFile = claimsFile.resolveSibling(claimsFile.getFileName() + ".tmp");
+        try (BufferedWriter writer = Files.newBufferedWriter(tempFile, StandardCharsets.UTF_8)) {
             writer.write(CLAIMS_HEADER);
             writer.newLine();
             for (Claim claim : claims) {
@@ -151,6 +156,21 @@ public class CsvStorage {
                         claim.getStatus().label()));
                 writer.newLine();
             }
+        }
+        replaceAtomically(tempFile, claimsFile);
+    }
+
+    /**
+     * Replaces a data file with the fully written temporary copy, so a
+     * crash or power cut mid-save can never leave a half-written CSV
+     * behind: readers see either the old file or the new one.
+     */
+    private void replaceAtomically(Path tempFile, Path target) throws IOException {
+        try {
+            Files.move(tempFile, target, StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING);
+        } catch (AtomicMoveNotSupportedException ex) {
+            Files.move(tempFile, target, StandardCopyOption.REPLACE_EXISTING);
         }
     }
 

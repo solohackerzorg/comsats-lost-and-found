@@ -30,14 +30,14 @@ handed in. This system gives the university one organised lost and found desk.
 | Feature | Detail |
 |---|---|
 | Report lost / found | Title, category, colour, brand, description, exact location, campus, date and reporter contact details |
-| Search and filter | Instant keyword search plus filters for type, status, category and campus |
+| Search and filter | Instant keyword search plus filters for type, status, category and campus. Browser rows are keyboard selectable (Tab, then Enter) |
 | Smart matching | Every lost report is scored against found reports (category, shared words, colour, location, campus, date closeness) |
 | Proof-based claims | The claimant describes a private identifying detail only the real owner would know |
 | Administrator approval | The desk verifies the proof, approves the claim, the item is marked returned and rival claims are rejected automatically |
-| Roles | Students report, search and claim. The administrator can also edit reports, approve claims, mark items returned, close, delete and export reports. Reporter contact details and claim proof are visible to the administrator only, so no one can copy another claimant's proof |
+| Roles | Students report, search and claim. The administrator can also edit reports, approve claims, mark items returned, close, delete and export reports. Reporter contact details and claim proof are visible to the administrator only, so no one can copy another claimant's proof. Student search never indexes those private fields either, so they cannot be probed one search at a time |
 | Dashboard | Total, lost, found, returned, pending claims, recovery rate, recent reports and category breakdown |
 | Reports | Administration summary report, CSV export of filtered or all items |
-| Persistence | Java version saves to CSV files with an activity log. Browser version saves in the browser (localStorage) |
+| Persistence | Java version saves to CSV files with an activity log, written atomically so a crash mid-save cannot corrupt records. Browser version saves in the browser (localStorage) |
 | Validation | Pakistani mobile numbers, email, COMSATS registration numbers (for example `SP22-BCS-041`), no future dates |
 | All campuses | Islamabad, Lahore, Abbottabad, Wah, Attock, Sahiwal, Vehari and Virtual Campus |
 
@@ -98,7 +98,7 @@ java -cp out com.comsats.lostandfound.SelfTest
 The test covers CSV quoting and formula-safe export, validation, smart matching
 (including the rule that an item found before it was lost cannot match), the full
 claim approval flow, duplicate-claim and double-decision guards, rejection of rival
-claims, reloading records from disk and report generation (36 checks).
+claims, reloading records from disk, privacy-safe search, atomic CSV saves and report generation (41 checks).
 
 The browser edition has its own regression tests:
 

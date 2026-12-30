@@ -779,7 +779,8 @@ public class LostAndFoundApp extends JFrame {
         String selectedId = selectedItem() == null ? null : selectedItem().getId();
         visibleItems = service.searchItems(itemSearch.getText(),
                 (String) typeFilter.getSelectedItem(), (String) statusFilter.getSelectedItem(),
-                (String) categoryFilter.getSelectedItem(), (String) campusFilter.getSelectedItem());
+                (String) categoryFilter.getSelectedItem(), (String) campusFilter.getSelectedItem(),
+                role.isAdmin());
         itemModel.setRowCount(0);
         for (Item item : visibleItems) {
             itemModel.addRow(new Object[]{item.getId(), item.getType().label(), item.getTitle(),
@@ -796,13 +797,13 @@ public class LostAndFoundApp extends JFrame {
 
     private void refreshClaims() {
         visibleClaims = service.searchClaims(claimSearch.getText(),
-                (String) claimStatusFilter.getSelectedItem());
+                (String) claimStatusFilter.getSelectedItem(), role.isAdmin());
         claimModel.setRowCount(0);
         for (Claim claim : visibleClaims) {
             Item item = service.findItem(claim.getItemId());
             claimModel.addRow(new Object[]{claim.getId(), claim.getItemId(),
                     item == null ? "(deleted item)" : item.getTitle(), claim.getClaimantName(),
-                    claim.getRegistrationNo(),
+                    role.isAdmin() ? claim.getRegistrationNo() : "Admin only",
                     claim.getDate().format(Validators.DATE_FORMAT), claim.getStatus().label()});
         }
         if (claimModel.getRowCount() > 0 && claimTable.getSelectedRow() < 0) {

@@ -81,6 +81,7 @@ tbody tr:nth-child(even){background:#f8fafd}
 tbody tr{cursor:pointer}
 tbody tr:hover{background:var(--blue-light)}
 tbody tr.selected{background:#dbeafe}
+tbody tr:focus-visible{outline:3px solid var(--blue);outline-offset:-3px}
 .pill{font-weight:800}
 .pill.lost,.pill.rejected{color:var(--red)}
 .pill.found,.pill.open{color:var(--blue)}

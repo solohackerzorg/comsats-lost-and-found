@@ -31,7 +31,7 @@ const localDate = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padSta
   + "-" + String(d.getDate()).padStart(2, "0");
 const today = () => localDate(new Date());
 const daysAgo = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return localDate(d); };
-const pill = (text) => `<span class="pill ${text.toLowerCase().replace(/\s+/g, "-")}">${esc(text)}</span>`;
+const pill = (text) => `<span class="pill ${String(text).toLowerCase().replace(/[^a-z0-9]+/g, "-")}">${esc(text)}</span>`;
 
 /* ------------------------------------------------------------------ data */
 
@@ -58,22 +58,56 @@ function seedData() {
 
 const isRecord = (r, fields) => r && typeof r === "object"
   && fields.every((f) => typeof r[f] === "string" && r[f].trim() !== "");
-const validDateText = (t) => /^\d{4}-\d{2}-\d{2}$/.test(t) && !Number.isNaN(Date.parse(t));
+const validDateText = (t) => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(t)) return false;
+  const parsed = new Date(t + "T00:00:00Z");
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === t;
+};
+const ITEM_STATUSES = ["Open", "Claim Pending", "Returned", "Closed"];
+const CLAIM_STATUSES = ["Pending", "Approved", "Rejected"];
+
+/*
+ * Validates saved records. Returns null only when there is no usable saved
+ * store at all; a store the user intentionally emptied stays empty instead
+ * of resurrecting the sample data. Optional text fields are normalised to
+ * "" so damaged or older records can never crash matching or rendering,
+ * and records with an unknown status are dropped.
+ */
+function parseSavedData(saved) {
+  if (!saved || !Array.isArray(saved.items) || !Array.isArray(saved.claims)) return null;
+  const seenItems = new Set();
+  const cleanItems = saved.items
+    .filter((i) => isRecord(i, ["id", "type", "title", "category",
+      "location", "campus", "date", "reporterName", "status"])
+      && (i.type === "Lost" || i.type === "Found") && validDateText(i.date)
+      && ITEM_STATUSES.includes(i.status)
+      && !seenItems.has(i.id) && seenItems.add(i.id))
+    .map((i) => ({ ...i,
+      colour: typeof i.colour === "string" ? i.colour : "",
+      brand: typeof i.brand === "string" ? i.brand : "",
+      description: typeof i.description === "string" ? i.description : "",
+      registrationNo: typeof i.registrationNo === "string" ? i.registrationNo : "",
+      phone: typeof i.phone === "string" ? i.phone : "",
+      email: typeof i.email === "string" ? i.email : "" }));
+  const seenClaims = new Set();
+  const cleanClaims = saved.claims
+    .filter((c) => isRecord(c, ["id", "itemId", "claimantName",
+      "registrationNo", "proof", "date", "status"]) && validDateText(c.date)
+      && CLAIM_STATUSES.includes(c.status)
+      && !seenClaims.has(c.id) && seenClaims.add(c.id))
+    .map((c) => ({ ...c,
+      phone: typeof c.phone === "string" ? c.phone : "",
+      email: typeof c.email === "string" ? c.email : "" }));
+  return { items: cleanItems, claims: cleanClaims };
+}
 
 function loadData() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    if (saved && Array.isArray(saved.items) && Array.isArray(saved.claims)) {
-      const seenItems = new Set();
-      items = saved.items.filter((i) => isRecord(i, ["id", "type", "title", "category",
-        "location", "campus", "date", "reporterName", "status"])
-        && (i.type === "Lost" || i.type === "Found") && validDateText(i.date)
-        && !seenItems.has(i.id) && seenItems.add(i.id));
-      const seenClaims = new Set();
-      claims = saved.claims.filter((c) => isRecord(c, ["id", "itemId", "claimantName",
-        "registrationNo", "proof", "date", "status"]) && validDateText(c.date)
-        && !seenClaims.has(c.id) && seenClaims.add(c.id));
-      if (items.length || claims.length) return;
+    const parsed = parseSavedData(JSON.parse(localStorage.getItem(STORAGE_KEY)));
+    if (parsed) {
+      items = parsed.items;
+      claims = parsed.claims;
+      return;
     }
   } catch (e) { /* damaged storage: fall back to sample data */ }
   seedData();
@@ -141,11 +175,11 @@ function findMatches(source) {
     let score = 0;
     const reasons = [];
     if (candidate.category === source.category) { score += 30; reasons.push("same category"); }
-    const candidateWords = meaningfulWords(candidate.title + " " + candidate.description + " " + candidate.brand);
+    const candidateWords = meaningfulWords(candidate.title + " " + (candidate.description || "") + " " + (candidate.brand || ""));
     let shared = 0;
     for (const word of sourceWords) if (candidateWords.has(word)) shared++;
     if (shared > 0) { score += Math.min(30, shared * 10); reasons.push(shared + " matching word" + (shared === 1 ? "" : "s")); }
-    if (source.colour && candidate.colour.toLowerCase() === source.colour.toLowerCase()) { score += 15; reasons.push("same colour"); }
+    if (source.colour && (candidate.colour || "").toLowerCase() === source.colour.toLowerCase()) { score += 15; reasons.push("same colour"); }
     if (candidate.location === source.location) { score += 15; reasons.push("same location"); }
     if (candidate.campus === source.campus) { score += 5; reasons.push("same campus"); }
     const daysApart = Math.abs((new Date(source.date) - new Date(candidate.date)) / 86400000);
@@ -162,12 +196,29 @@ function fillSelect(select, values, withAll) {
     + values.map((v) => `<option>${esc(v)}</option>`).join("");
 }
 
+/*
+ * Search must only index what the current role may see. Reporter name and
+ * registration number, and claimant registration, phone, email and proof,
+ * are administrator-only: indexing them for students would let anyone probe
+ * hidden contact details one search at a time.
+ */
+function itemSearchText(item, isAdmin) {
+  const fields = [item.id, item.type, item.title, item.category, item.colour, item.brand,
+    item.description, item.location, item.campus, item.status];
+  if (isAdmin) fields.push(item.reporterName, item.registrationNo);
+  return fields.join(" ").toLowerCase();
+}
+
+function claimSearchText(claim, isAdmin) {
+  const fields = [claim.id, claim.itemId, claim.claimantName, claim.status];
+  if (isAdmin) fields.push(claim.registrationNo, claim.phone, claim.email);
+  return fields.join(" ").toLowerCase();
+}
+
 function visibleItems() {
   const needle = $("itemSearch").value.trim().toLowerCase();
   return items.filter((item) => {
-    const text = [item.id, item.type, item.title, item.category, item.colour, item.brand,
-      item.description, item.location, item.campus, item.reporterName, item.registrationNo, item.status]
-      .join(" ").toLowerCase();
+    const text = itemSearchText(item, role === "Administrator");
     return (!needle || text.includes(needle))
       && ($("typeFilter").value === "All" || item.type === $("typeFilter").value)
       && ($("statusFilter").value === "All" || item.status === $("statusFilter").value)
@@ -179,8 +230,7 @@ function visibleItems() {
 function visibleClaims() {
   const needle = $("claimSearch").value.trim().toLowerCase();
   return claims.filter((claim) => {
-    const text = [claim.id, claim.itemId, claim.claimantName, claim.registrationNo, claim.phone, claim.email, claim.status]
-      .join(" ").toLowerCase();
+    const text = claimSearchText(claim, role === "Administrator");
     return (!needle || text.includes(needle))
       && ($("claimStatusFilter").value === "All" || claim.status === $("claimStatusFilter").value);
   }).sort((a, b) => b.date.localeCompare(a.date));
@@ -208,7 +258,7 @@ function renderRecent() {
   const recent = [...items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   $("recentTable").innerHTML =
     "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
-    + recent.map((i) => `<tr data-item="${i.id}"><td data-label="ID">${i.id}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td>
+    + recent.map((i) => `<tr data-item="${i.id}" tabindex="0" aria-label="View report ${i.id}: ${esc(i.title)}"><td data-label="ID">${i.id}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td>
         <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${i.date}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
     + "</tbody>";
 }
@@ -228,7 +278,7 @@ function renderItems() {
   $("itemTable").innerHTML =
     "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Category</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
     + (rows.length ? rows.map((i) =>
-        `<tr data-item="${i.id}" class="${i.id === selectedItemId ? "selected" : ""}">
+        `<tr data-item="${i.id}" tabindex="0" aria-label="View report ${i.id}: ${esc(i.title)}" class="${i.id === selectedItemId ? "selected" : ""}">
            <td data-label="ID">${i.id}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td><td data-label="Category">${esc(i.category)}</td>
            <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${i.date}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
       : "<tr class='empty-row'><td colspan='8'>No reports match your search.</td></tr>")
@@ -267,9 +317,9 @@ function renderClaims() {
     "<thead><tr><th>Claim ID</th><th>Item ID</th><th>Item</th><th>Claimant</th><th>Registration No.</th><th>Date</th><th>Status</th></tr></thead><tbody>"
     + (rows.length ? rows.map((c) => {
         const item = findItem(c.itemId);
-        return `<tr data-claim="${c.id}" class="${c.id === selectedClaimId ? "selected" : ""}">
+        return `<tr data-claim="${c.id}" tabindex="0" aria-label="View claim ${c.id}" class="${c.id === selectedClaimId ? "selected" : ""}">
           <td data-label="Claim ID">${c.id}</td><td data-label="Item ID">${c.itemId}</td><td data-label="Item">${esc(item ? item.title : "(deleted item)")}</td>
-          <td data-label="Claimant">${esc(c.claimantName)}</td><td data-label="Registration">${esc(c.registrationNo)}</td><td data-label="Date">${c.date}</td><td data-label="Status">${pill(c.status)}</td></tr>`;
+          <td data-label="Claimant">${esc(c.claimantName)}</td><td data-label="Registration">${role === "Administrator" ? esc(c.registrationNo) : "Admin only"}</td><td data-label="Date">${c.date}</td><td data-label="Status">${pill(c.status)}</td></tr>`;
       }).join("")
       : "<tr class='empty-row'><td colspan='7'>No claims match your search.</td></tr>")
     + "</tbody>";
@@ -475,6 +525,7 @@ function showMatches() {
 }
 
 function adminChangeStatus(status) {
+  if (role !== "Administrator") return showMessage("Lost and Found Desk", "<p>Only the administrator can change report status.</p>");
   const item = findItem(selectedItemId);
   if (!item) return showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
   if (confirm(`Mark ${item.id} - ${item.title} as ${status.toLowerCase()}?`)) {
@@ -485,6 +536,7 @@ function adminChangeStatus(status) {
 }
 
 function deleteSelected() {
+  if (role !== "Administrator") return showMessage("Lost and Found Desk", "<p>Only the administrator can delete reports.</p>");
   const item = findItem(selectedItemId);
   if (!item) return showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
   if (confirm(`Delete report ${item.id} - ${item.title} and its claims? This cannot be undone.`)) {
@@ -497,6 +549,7 @@ function deleteSelected() {
 }
 
 function decideClaim(approved) {
+  if (role !== "Administrator") return showMessage("Lost and Found Desk", "<p>Only the administrator can decide claims.</p>");
   const claim = findClaim(selectedClaimId);
   if (!claim) return showMessage("Lost and Found Desk", "<p>Please select a claim first.</p>");
   if (claim.status !== "Pending") {
@@ -540,10 +593,11 @@ function download(filename, content, type) {
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function exportCsv(rows) {
+  if (role !== "Administrator") return showMessage("Lost and Found Desk", "<p>Only the administrator can export reports with contact details.</p>");
   const header = "ID,Type,Title,Category,Colour,Brand,Description,Location,Campus,Date,Reporter,RegistrationNo,Phone,Email,Status";
   const lines = rows.map((i) => [i.id, i.type, i.title, i.category, i.colour, i.brand, i.description,
     i.location, i.campus, i.date, i.reporterName, i.registrationNo, i.phone, i.email, i.status]
@@ -619,12 +673,20 @@ function init() {
     const row = e.target.closest("tr[data-claim]");
     if (row) { selectedClaimId = row.dataset.claim; renderClaims(); }
   });
+  for (const tableId of ["itemTable", "recentTable", "claimTable"]) {
+    $(tableId).addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      const row = e.target.closest("tr[data-item], tr[data-claim]");
+      if (row) { e.preventDefault(); row.click(); }
+    });
+  }
 
   $("itemForm").addEventListener("submit", submitItemForm);
   $("claimForm").addEventListener("submit", submitClaimForm);
   $("claimBtn").addEventListener("click", openClaimForm);
   $("matchBtn").addEventListener("click", showMatches);
   $("editBtn").addEventListener("click", () => {
+    if (role !== "Administrator") return showMessage("Lost and Found Desk", "<p>Only the administrator can edit reports.</p>");
     const item = findItem(selectedItemId);
     if (item) openItemForm(item.type, item);
     else showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
@@ -640,6 +702,7 @@ function init() {
     download("lost-and-found-report.txt", buildReport(), "text/plain"));
   $("exportAllBtn").addEventListener("click", () => exportCsv(items));
   $("resetDataBtn").addEventListener("click", () => {
+    if (role !== "Administrator") return showMessage("Lost and Found Desk", "<p>Only the administrator can reset the data.</p>");
     if (confirm("Reset everything back to the sample data? Your saved reports in this browser will be removed.")) {
       seedData();
       selectedItemId = null;
@@ -658,6 +721,7 @@ document.addEventListener("keydown", (e) => {
 document.addEventListener("DOMContentLoaded", init);
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { validPhone, validEmail, validRegNo, csvCell, meaningfulWords,
-    findMatches, today, localDate,
+    findMatches, today, localDate, validDateText, parseSavedData,
+    itemSearchText, claimSearchText, pill,
     _setData: (i, c) => { items = i; claims = c; } };
 }

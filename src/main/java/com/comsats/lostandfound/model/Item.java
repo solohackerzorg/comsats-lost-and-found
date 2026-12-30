@@ -48,11 +48,19 @@ public class Item {
         this.status = status;
     }
 
-    /** Everything a keyword search should look through, in lower case. */
-    public String searchableText() {
-        return String.join(" ", id, type.label(), title, category, colour, brand,
-                description, location, campus, reporterName, registrationNo, status.label())
-                .toLowerCase();
+    /**
+     * Everything a keyword search should look through, in lower case.
+     * Reporter name and registration number are administrator-only, so they
+     * are indexed only when {@code includePrivate} is true; otherwise a
+     * student could probe hidden contact details one search at a time.
+     */
+    public String searchableText(boolean includePrivate) {
+        String text = String.join(" ", id, type.label(), title, category, colour, brand,
+                description, location, campus, status.label());
+        if (includePrivate) {
+            text += " " + reporterName + " " + registrationNo;
+        }
+        return text.toLowerCase();
     }
 
     public String getId() { return id; }

@@ -35,9 +35,17 @@ public class Claim {
         this.status = status;
     }
 
-    public String searchableText() {
-        return String.join(" ", id, itemId, claimantName, registrationNo, phone, email, status.label())
-                .toLowerCase();
+    /**
+     * Keyword search text, in lower case. Registration number, phone and
+     * email are administrator-only and are indexed only when
+     * {@code includePrivate} is true. Proof is never searchable.
+     */
+    public String searchableText(boolean includePrivate) {
+        String text = String.join(" ", id, itemId, claimantName, status.label());
+        if (includePrivate) {
+            text += " " + registrationNo + " " + phone + " " + email;
+        }
+        return text.toLowerCase();
     }
 
     public String getId() { return id; }

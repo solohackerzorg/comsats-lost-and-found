@@ -53,3 +53,63 @@ test("brand words count on both sides of a match", () => {
   assert.equal(matches.length, 1);
   assert.ok(matches[0].reasons.some((r) => r.includes("matching word")));
 });
+
+test("public search text never indexes private contact fields", () => {
+  const item = { id: "LF-F-1", type: "Found", title: "Wallet", category: "Wallet / Purse",
+    colour: "Black", brand: "", description: "leather wallet", location: "Main Library",
+    campus: "Islamabad", date: "2026-12-20", reporterName: "Zebra Reporter",
+    registrationNo: "SP22-BCS-999", phone: "0300-9999999", email: "zebra@example.com", status: "Open" };
+  const publicText = app.itemSearchText(item, false);
+  assert.ok(!publicText.includes("zebra reporter"), "reporter name must not be searchable by students");
+  assert.ok(!publicText.includes("sp22-bcs-999"), "registration number must not be searchable by students");
+  assert.ok(app.itemSearchText(item, true).includes("sp22-bcs-999"), "admin can search by registration number");
+  const claim = { id: "CLM-1", itemId: "LF-F-1", claimantName: "Zebra Claimant",
+    registrationNo: "SP22-BCS-998", phone: "0300-8888888", email: "claimant@example.com",
+    proof: "secret star sticker", date: "2026-12-21", status: "Pending" };
+  const publicClaim = app.claimSearchText(claim, false);
+  for (const secret of ["sp22-bcs-998", "0300-8888888", "claimant@example.com", "secret star"]) {
+    assert.ok(!publicClaim.includes(secret), "claim search must not index " + secret);
+  }
+  assert.ok(app.claimSearchText(claim, true).includes("0300-8888888"), "admin can search claims by phone");
+});
+
+test("an intentionally emptied record store stays empty, sample data does not return", () => {
+  assert.deepEqual(app.parseSavedData({ items: [], claims: [] }), { items: [], claims: [] });
+  assert.equal(app.parseSavedData(null), null);
+  assert.equal(app.parseSavedData({ items: "nope", claims: [] }), null);
+});
+
+test("damaged stored records are normalised or dropped, never crash matching", () => {
+  const parsed = app.parseSavedData({
+    items: [
+      { id: "LF-F-1", type: "Found", title: "Wallet", category: "Wallet / Purse",
+        location: "Main Library", campus: "Islamabad", date: "2026-12-20",
+        reporterName: "Finder", status: "Open" },
+      { id: "LF-F-2", type: "Found", title: "Evil", category: "Keys",
+        location: "Main Gate", campus: "Islamabad", date: "2026-12-20",
+        reporterName: "Finder", status: 'x"><svg onload=alert(1)>' }
+    ],
+    claims: []
+  });
+  assert.equal(parsed.items.length, 1, "record with an unknown status is dropped");
+  assert.equal(parsed.items[0].colour, "");
+  assert.equal(parsed.items[0].brand, "");
+  assert.equal(parsed.items[0].description, "");
+  const lost = { id: "LF-L-1", type: "Lost", title: "Wallet", category: "Wallet / Purse",
+    colour: "Black", brand: "Acme", description: "wallet", location: "Main Library",
+    campus: "Islamabad", date: "2026-12-19", status: "Open" };
+  app._setData([lost, parsed.items[0]], []);
+  assert.doesNotThrow(() => app.findMatches(lost));
+});
+
+test("impossible calendar dates in storage are rejected", () => {
+  assert.equal(app.validDateText("2026-02-31"), false);
+  assert.equal(app.validDateText("2026-12-31"), true);
+  assert.equal(app.validDateText("2026-13-01"), false);
+});
+
+test("status pill cannot break out of its class attribute", () => {
+  const html = app.pill('x"><svg onload=alert(1)>');
+  assert.ok(!html.includes("<svg"), "pill must escape the status text");
+  assert.ok(!html.includes('class="pill x"'), "pill class must be sanitised");
+});

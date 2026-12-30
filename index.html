@@ -11,7 +11,6 @@
 <meta property="og:title" content="COMSATS Lost and Found Management System — Report, Search and Claim Lost Items">
 <meta property="og:description" content="Lost and found management system for COMSATS University Islamabad: report lost or found items, search every report, get smart matches and claim belongings with proof of ownership. Java desktop app and live browser version.">
 <meta property="og:url" content="https://solohackerzorg.github.io/comsats-lost-and-found/">
-<meta property="og:image" content="https://solohackerzorg.github.io/comsats-lost-and-found/assets/comsats-logo.png">
 <meta name="twitter:card" content="summary">
 <link rel="canonical" href="https://solohackerzorg.github.io/comsats-lost-and-found/">
 <meta name="robots" content="index, follow">
@@ -160,7 +159,7 @@
   <!-- Items -->
   <section id="tab-items" class="page">
     <div class="filters card">
-      <label>Search<input id="itemSearch" type="search" placeholder="Title, ID, place, name..."></label>
+      <label>Search<input id="itemSearch" type="search" placeholder="Title, ID, category, place..."></label>
       <label>Type<select id="typeFilter"><option>All</option><option>Lost</option><option>Found</option></select></label>
       <label>Status<select id="statusFilter"><option>All</option><option>Open</option><option>Claim Pending</option><option>Returned</option><option>Closed</option></select></label>
       <label>Category<select id="categoryFilter"></select></label>
@@ -268,7 +267,7 @@
     <div class="modal-head">
       <img src="assets/comsats-logo.png" alt="">
       <div><h2 id="itemFormTitle">Report a Found Item</h2><p>COMSATS University Islamabad &bull; Lost and Found Desk</p></div>
-      <button type="button" class="close-x" data-close="itemModal">&times;</button>
+      <button type="button" class="close-x" aria-label="Close dialog" data-close="itemModal">&times;</button>
     </div>
     <div class="form-grid">
       <label>Item title *<input name="title" required></label>
@@ -297,7 +296,7 @@
   <form class="modal" id="claimForm">
     <div class="modal-head light">
       <div><h2 id="claimTitle">Claim item</h2><p id="claimSub"></p></div>
-      <button type="button" class="close-x" data-close="claimModal">&times;</button>
+      <button type="button" class="close-x" aria-label="Close dialog" data-close="claimModal">&times;</button>
     </div>
     <div class="form-grid">
       <label>Your full name *<input name="claimantName" required></label>
@@ -321,7 +320,7 @@
   <div class="modal">
     <div class="modal-head light">
       <div><h2 id="messageTitle">Smart matches</h2></div>
-      <button type="button" class="close-x" data-close="messageModal">&times;</button>
+      <button type="button" class="close-x" aria-label="Close dialog" data-close="messageModal">&times;</button>
     </div>
     <div id="messageBody" class="message-body"></div>
     <div class="modal-actions"><button class="btn primary" data-close="messageModal">OK</button></div>

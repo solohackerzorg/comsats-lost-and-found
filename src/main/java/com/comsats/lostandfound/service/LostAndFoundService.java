@@ -137,13 +137,19 @@ public class LostAndFoundService {
      * Keyword search plus drop-down filters. Any filter left on "All" is
      * ignored, so the same method powers every combination on screen.
      */
+    /** Public-safe search: private contact fields are not indexed. */
     public List<Item> searchItems(String keyword, String type, String status,
                                   String category, String campus) {
+        return searchItems(keyword, type, status, category, campus, false);
+    }
+
+    public List<Item> searchItems(String keyword, String type, String status,
+                                  String category, String campus, boolean includePrivate) {
         List<Item> result = new ArrayList<>();
         String needle = keyword == null ? "" : keyword.trim().toLowerCase();
 
         for (Item item : items) {
-            if (!needle.isEmpty() && !item.searchableText().contains(needle)) {
+            if (!needle.isEmpty() && !item.searchableText(includePrivate).contains(needle)) {
                 continue;
             }
             if (!isAll(type) && !item.getType().label().equalsIgnoreCase(type)) {
@@ -248,11 +254,16 @@ public class LostAndFoundService {
         return false;
     }
 
+    /** Public-safe search: private contact fields are not indexed. */
     public List<Claim> searchClaims(String keyword, String status) {
+        return searchClaims(keyword, status, false);
+    }
+
+    public List<Claim> searchClaims(String keyword, String status, boolean includePrivate) {
         List<Claim> result = new ArrayList<>();
         String needle = keyword == null ? "" : keyword.trim().toLowerCase();
         for (Claim claim : claims) {
-            if (!needle.isEmpty() && !claim.searchableText().contains(needle)) {
+            if (!needle.isEmpty() && !claim.searchableText(includePrivate).contains(needle)) {
                 continue;
             }
             if (!isAll(status) && !claim.getStatus().label().equalsIgnoreCase(status)) {
