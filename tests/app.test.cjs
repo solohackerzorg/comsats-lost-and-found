@@ -113,3 +113,65 @@ test("status pill cannot break out of its class attribute", () => {
   assert.ok(!html.includes("<svg"), "pill must escape the status text");
   assert.ok(!html.includes('class="pill x"'), "pill class must be sanitised");
 });
+
+test("multi-word search matches words in any order, not only exact phrases", () => {
+  const item = { id: "LF-F-1", type: "Found", title: "Black leather wallet", category: "Wallet / Purse",
+    colour: "Black", brand: "", description: "Handed in at the desk.", location: "Main Library",
+    campus: "Islamabad", date: "2026-12-20", reporterName: "Finder", registrationNo: "SP22-BCS-001",
+    phone: "0300-1111111", email: "f@example.com", status: "Open" };
+  const text = app.itemSearchText(item, false);
+  assert.equal(app.searchMatches(text, "wallet library"), true);
+  assert.equal(app.searchMatches(text, "library wallet black"), true);
+  assert.equal(app.searchMatches(text, "wallet cafeteria"), false);
+  assert.equal(app.searchMatches(text, "  "), true);
+  // Token search must not become a privacy oracle: private tokens stay unfindable.
+  assert.equal(app.searchMatches(text, "wallet sp22-bcs-001"), false);
+});
+
+test("stored records with markup in their ID are dropped, never rendered", () => {
+  const parsed = app.parseSavedData({
+    items: [{ id: 'x"><svg onload=alert(1)>', type: "Found", title: "Wallet", category: "Keys",
+      location: "Main Gate", campus: "Islamabad", date: "2026-12-20",
+      reporterName: "Finder", status: "Open" }],
+    claims: [{ id: "CLM-1", itemId: 'y"><svg onload=alert(2)>', claimantName: "Owner",
+      registrationNo: "SP22-BCS-010", proof: "secret", date: "2026-12-20", status: "Pending" }]
+  });
+  assert.equal(parsed.items.length, 0);
+  assert.equal(parsed.claims.length, 0);
+});
+
+test("approving a claim on a returned or closed item cannot hand it over twice", () => {
+  for (const status of ["Returned", "Closed"]) {
+    const item = { id: "LF-F-1", status };
+    const claim = { id: "CLM-1", itemId: "LF-F-1", status: "Pending" };
+    assert.equal(app.decideClaimState(claim, item, true, [claim]), null);
+    assert.equal(claim.status, "Pending", "claim stays pending for the desk to reject");
+    assert.equal(item.status, status);
+  }
+  const item = { id: "LF-F-1", status: "Claim Pending" };
+  const winner = { id: "CLM-1", itemId: "LF-F-1", status: "Pending" };
+  const rival = { id: "CLM-2", itemId: "LF-F-1", status: "Pending" };
+  assert.equal(app.decideClaimState(winner, item, true, [winner, rival]), "Approved");
+  assert.equal(item.status, "Returned");
+  assert.equal(rival.status, "Rejected");
+});
+
+test("marking an item returned or closed settles its pending claims", () => {
+  const item = { id: "LF-F-1", status: "Claim Pending" };
+  const pending = { id: "CLM-1", itemId: "LF-F-1", status: "Pending" };
+  const other = { id: "CLM-2", itemId: "LF-F-9", status: "Pending" };
+  app.applyItemStatus(item, "Closed", [pending, other]);
+  assert.equal(item.status, "Closed");
+  assert.equal(pending.status, "Rejected", "no claim is left pending on a closed item");
+  assert.equal(other.status, "Pending", "claims on other items are untouched");
+});
+
+test("a failed browser save is reported instead of silently losing records", () => {
+  global.localStorage = { setItem() { throw new Error("quota"); } };
+  assert.equal(app.saveData(), false);
+  let stored = null;
+  global.localStorage = { setItem(key, value) { stored = value; } };
+  assert.equal(app.saveData(), true);
+  assert.ok(stored.includes("items"));
+  delete global.localStorage;
+});

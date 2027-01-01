@@ -64,6 +64,8 @@ const validDateText = (t) => {
   return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === t;
 };
 const ITEM_STATUSES = ["Open", "Claim Pending", "Returned", "Closed"];
+const ITEM_ID = /^LF-[LF]-\d+$/;
+const CLAIM_ID = /^CLM-\d+$/;
 const CLAIM_STATUSES = ["Pending", "Approved", "Rejected"];
 
 /*
@@ -79,7 +81,7 @@ function parseSavedData(saved) {
   const cleanItems = saved.items
     .filter((i) => isRecord(i, ["id", "type", "title", "category",
       "location", "campus", "date", "reporterName", "status"])
-      && (i.type === "Lost" || i.type === "Found") && validDateText(i.date)
+      && (i.type === "Lost" || i.type === "Found") && ITEM_ID.test(i.id) && validDateText(i.date)
       && ITEM_STATUSES.includes(i.status)
       && !seenItems.has(i.id) && seenItems.add(i.id))
     .map((i) => ({ ...i,
@@ -92,7 +94,8 @@ function parseSavedData(saved) {
   const seenClaims = new Set();
   const cleanClaims = saved.claims
     .filter((c) => isRecord(c, ["id", "itemId", "claimantName",
-      "registrationNo", "proof", "date", "status"]) && validDateText(c.date)
+      "registrationNo", "proof", "date", "status"]) && CLAIM_ID.test(c.id)
+      && ITEM_ID.test(c.itemId) && validDateText(c.date)
       && CLAIM_STATUSES.includes(c.status)
       && !seenClaims.has(c.id) && seenClaims.add(c.id))
     .map((c) => ({ ...c,
@@ -115,8 +118,17 @@ function loadData() {
 }
 
 function saveData() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ items, claims })); } catch (e) { /* private mode */ }
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ items, claims }));
+    return true;
+  } catch (e) {
+    return false; // storage full or blocked: callers must warn, not lose records silently
+  }
 }
+
+const SAVE_WARNING = "<p>Your change is shown on screen but could not be saved in this "
+  + "browser (storage may be full or blocked), so it will be lost when the page reloads. "
+  + "Free up browser storage or use a normal (non-private) window, then try again.</p>";
 
 const findItem = (id) => items.find((i) => i.id === id) || null;
 const findClaim = (id) => claims.find((c) => c.id === id) || null;
@@ -215,11 +227,22 @@ function claimSearchText(claim, isAdmin) {
   return fields.join(" ").toLowerCase();
 }
 
+/*
+ * Multi-word search: every word must appear somewhere in the record, in any
+ * order ("wallet library" finds the wallet handed in at the library). The
+ * text searched is still the role-aware text above, so private fields stay
+ * unfindable for students even word by word.
+ */
+function searchMatches(text, needle) {
+  const words = String(needle || "").toLowerCase().split(/\s+/).filter(Boolean);
+  return words.every((word) => text.includes(word));
+}
+
 function visibleItems() {
   const needle = $("itemSearch").value.trim().toLowerCase();
   return items.filter((item) => {
     const text = itemSearchText(item, role === "Administrator");
-    return (!needle || text.includes(needle))
+    return searchMatches(text, needle)
       && ($("typeFilter").value === "All" || item.type === $("typeFilter").value)
       && ($("statusFilter").value === "All" || item.status === $("statusFilter").value)
       && ($("categoryFilter").value === "All" || item.category === $("categoryFilter").value)
@@ -231,7 +254,7 @@ function visibleClaims() {
   const needle = $("claimSearch").value.trim().toLowerCase();
   return claims.filter((claim) => {
     const text = claimSearchText(claim, role === "Administrator");
-    return (!needle || text.includes(needle))
+    return searchMatches(text, needle)
       && ($("claimStatusFilter").value === "All" || claim.status === $("claimStatusFilter").value);
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
@@ -258,8 +281,8 @@ function renderRecent() {
   const recent = [...items].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
   $("recentTable").innerHTML =
     "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
-    + recent.map((i) => `<tr data-item="${i.id}" tabindex="0" aria-label="View report ${i.id}: ${esc(i.title)}"><td data-label="ID">${i.id}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td>
-        <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${i.date}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
+    + recent.map((i) => `<tr data-item="${esc(i.id)}" tabindex="0" aria-label="View report ${esc(i.id)}: ${esc(i.title)}"><td data-label="ID">${esc(i.id)}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td>
+        <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${esc(i.date)}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
     + "</tbody>";
 }
 
@@ -278,9 +301,9 @@ function renderItems() {
   $("itemTable").innerHTML =
     "<thead><tr><th>ID</th><th>Type</th><th>Item</th><th>Category</th><th>Location</th><th>Campus</th><th>Date</th><th>Status</th></tr></thead><tbody>"
     + (rows.length ? rows.map((i) =>
-        `<tr data-item="${i.id}" tabindex="0" aria-label="View report ${i.id}: ${esc(i.title)}" class="${i.id === selectedItemId ? "selected" : ""}">
-           <td data-label="ID">${i.id}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td><td data-label="Category">${esc(i.category)}</td>
-           <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${i.date}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
+        `<tr data-item="${esc(i.id)}" tabindex="0" aria-label="View report ${esc(i.id)}: ${esc(i.title)}" class="${i.id === selectedItemId ? "selected" : ""}">
+           <td data-label="ID">${esc(i.id)}</td><td data-label="Type">${pill(i.type)}</td><td data-label="Item">${esc(i.title)}</td><td data-label="Category">${esc(i.category)}</td>
+           <td data-label="Location">${esc(i.location)}</td><td data-label="Campus">${esc(i.campus)}</td><td data-label="Date">${esc(i.date)}</td><td data-label="Status">${pill(i.status)}</td></tr>`).join("")
       : "<tr class='empty-row'><td colspan='8'>No reports match your search.</td></tr>")
     + "</tbody>";
   renderItemDetail();
@@ -295,19 +318,19 @@ function renderItemDetail() {
   const matches = findMatches(item);
   $("itemDetail").innerHTML =
     `<h2>${esc(item.title)}</h2>
-     <p>${item.id} &bull; ${pill(item.type)} &bull; ${pill(item.status)}</p>
+     <p>${esc(item.id)} &bull; ${pill(item.type)} &bull; ${pill(item.status)}</p>
      <p>Category&nbsp;&nbsp;${esc(item.category)}<br>
         Colour&nbsp;&nbsp;${esc(item.colour || "-")}<br>
         Brand&nbsp;&nbsp;${esc(item.brand || "-")}<br>
         Location&nbsp;&nbsp;${esc(item.location)}<br>
         Campus&nbsp;&nbsp;${esc(item.campus)}<br>
-        Date&nbsp;&nbsp;${item.date}</p>
+        Date&nbsp;&nbsp;${esc(item.date)}</p>
      <p><b>Description</b><br>${esc(item.description)}</p>
      ${role === "Administrator"
         ? `<p><b>Reported by</b><br>${esc(item.reporterName)} (${esc(item.registrationNo)})<br>${esc(item.phone)}<br>${esc(item.email)}</p>`
         : "<p><b>Reported by</b><br>Contact details are visible to the administrator only.</p>"}
      <p>${matches.length
-        ? `Smart matches: ${matches.length} possible. Best is ${matches[0].item.id} (${matches[0].score}%).`
+        ? `Smart matches: ${matches.length} possible. Best is ${esc(matches[0].item.id)} (${matches[0].score}%).`
         : "Smart matches: none yet."}</p>`;
 }
 
@@ -317,9 +340,9 @@ function renderClaims() {
     "<thead><tr><th>Claim ID</th><th>Item ID</th><th>Item</th><th>Claimant</th><th>Registration No.</th><th>Date</th><th>Status</th></tr></thead><tbody>"
     + (rows.length ? rows.map((c) => {
         const item = findItem(c.itemId);
-        return `<tr data-claim="${c.id}" tabindex="0" aria-label="View claim ${c.id}" class="${c.id === selectedClaimId ? "selected" : ""}">
-          <td data-label="Claim ID">${c.id}</td><td data-label="Item ID">${c.itemId}</td><td data-label="Item">${esc(item ? item.title : "(deleted item)")}</td>
-          <td data-label="Claimant">${esc(c.claimantName)}</td><td data-label="Registration">${role === "Administrator" ? esc(c.registrationNo) : "Admin only"}</td><td data-label="Date">${c.date}</td><td data-label="Status">${pill(c.status)}</td></tr>`;
+        return `<tr data-claim="${esc(c.id)}" tabindex="0" aria-label="View claim ${esc(c.id)}" class="${c.id === selectedClaimId ? "selected" : ""}">
+          <td data-label="Claim ID">${esc(c.id)}</td><td data-label="Item ID">${esc(c.itemId)}</td><td data-label="Item">${esc(item ? item.title : "(deleted item)")}</td>
+          <td data-label="Claimant">${esc(c.claimantName)}</td><td data-label="Registration">${role === "Administrator" ? esc(c.registrationNo) : "Admin only"}</td><td data-label="Date">${esc(c.date)}</td><td data-label="Status">${pill(c.status)}</td></tr>`;
       }).join("")
       : "<tr class='empty-row'><td colspan='7'>No claims match your search.</td></tr>")
     + "</tbody>";
@@ -334,12 +357,12 @@ function renderClaimDetail() {
   }
   const item = findItem(claim.itemId);
   $("claimDetail").innerHTML =
-    `<h2>Claim ${claim.id}</h2>
+    `<h2>Claim ${esc(claim.id)}</h2>
      <p>${pill(claim.status)}</p>
-     <p>Item&nbsp;&nbsp;${claim.itemId}${item ? " - " + esc(item.title) : ""}<br>
+     <p>Item&nbsp;&nbsp;${esc(claim.itemId)}${item ? " - " + esc(item.title) : ""}<br>
         ${item ? "Item status&nbsp;&nbsp;" + pill(item.status) + "<br>" : ""}
         Claimant&nbsp;&nbsp;${esc(claim.claimantName)}<br>
-        Claim date&nbsp;&nbsp;${claim.date}</p>
+        Claim date&nbsp;&nbsp;${esc(claim.date)}</p>
      ${role === "Administrator"
         ? `<p>Registration&nbsp;&nbsp;${esc(claim.registrationNo)}<br>
         Phone&nbsp;&nbsp;${esc(claim.phone)}<br>
@@ -389,6 +412,8 @@ function showMessage(title, html) {
   $("messageTitle").textContent = title;
   $("messageBody").innerHTML = html;
   $("messageModal").hidden = false;
+  const ok = $("messageModal").querySelector(".modal-actions .btn");
+  if (ok) ok.focus();
 }
 
 function openItemForm(type, editing) {
@@ -410,6 +435,7 @@ function openItemForm(type, editing) {
     }
   }
   $("itemModal").hidden = false;
+  form.title.focus();
 }
 
 function submitItemForm(event) {
@@ -438,19 +464,21 @@ function submitItemForm(event) {
     saved = { id: nextItemId(reportType), type: reportType, status: "Open", ...data };
     items.unshift(saved);
   }
-  saveData();
+  const savedOk = saveData();
   $("itemModal").hidden = true;
   selectedItemId = saved.id;
   switchTab("items");
   renderAll();
 
-  if (!editingItemId) {
+  if (!savedOk) {
+    showMessage("Could not save", SAVE_WARNING);
+  } else if (!editingItemId) {
     const matches = findMatches(saved);
     showMessage("Report saved",
-      `<p>Report <b>${saved.id}</b> has been saved.</p>`
+      `<p>Report <b>${esc(saved.id)}</b> has been saved.</p>`
       + (matches.length
         ? `<p>Good news: ${matches.length} possible match(es) already exist.<br>
-           Best match: <b>${matches[0].item.id} - ${esc(matches[0].item.title)}</b> (${matches[0].score}% match).</p>`
+           Best match: <b>${esc(matches[0].item.id)} - ${esc(matches[0].item.title)}</b> (${matches[0].score}% match).</p>`
         : "<p>No matches yet. New reports are checked automatically.</p>"));
   }
   editingItemId = null;
@@ -472,6 +500,7 @@ function openClaimForm() {
   $("claimForm").reset();
   $("claimFormError").hidden = true;
   $("claimModal").hidden = false;
+  $("claimForm").claimantName.focus();
 }
 
 function submitClaimForm(event) {
@@ -499,13 +528,17 @@ function submitClaimForm(event) {
   claims.unshift(claim);
   const item = findItem(claimItemId);
   if (item && item.status === "Open") item.status = "Claim Pending";
-  saveData();
+  const savedOk = saveData();
   $("claimModal").hidden = true;
   selectedClaimId = claim.id;
   switchTab("claims");
   renderAll();
-  showMessage("Claim submitted",
-    `<p>Claim <b>${claim.id}</b> has been submitted.<br>The lost and found desk will verify your proof and contact you.</p>`);
+  if (!savedOk) {
+    showMessage("Could not save", SAVE_WARNING);
+  } else {
+    showMessage("Claim submitted",
+      `<p>Claim <b>${esc(claim.id)}</b> has been submitted.<br>The lost and found desk will verify your proof and contact you.</p>`);
+  }
 }
 
 function showMatches() {
@@ -514,24 +547,62 @@ function showMatches() {
   const matches = findMatches(item);
   if (!matches.length) {
     return showMessage("Smart matches",
-      `<p>No strong matches found yet for ${item.id}.<br>New reports are checked automatically, so please check again later.</p>`);
+      `<p>No strong matches found yet for ${esc(item.id)}.<br>New reports are checked automatically, so please check again later.</p>`);
   }
   showMessage("Smart matches",
-    `<p>Possible matches for <b>${item.id} - ${esc(item.title)}</b></p>`
+    `<p>Possible matches for <b>${esc(item.id)} - ${esc(item.title)}</b></p>`
     + matches.map((m) => `<div class="match">
-        <span class="score">${m.score}%</span> <b>${m.item.id} - ${esc(m.item.title)}</b><br>
-        ${esc(m.item.location)}, ${esc(m.item.campus)} Campus &bull; ${m.item.date} &bull; ${pill(m.item.status)}<br>
+        <span class="score">${m.score}%</span> <b>${esc(m.item.id)} - ${esc(m.item.title)}</b><br>
+        ${esc(m.item.location)}, ${esc(m.item.campus)} Campus &bull; ${esc(m.item.date)} &bull; ${pill(m.item.status)}<br>
         <span class="why">Why: ${esc(m.reasons.join(", "))}</span></div>`).join(""));
+}
+
+/*
+ * Pure state transitions, shared by the click handlers and the tests.
+ * Returning or closing an item settles its pending claims (they can no
+ * longer be handed the item), and approving a claim on an item that is
+ * already returned or closed is refused, so one item is never given twice.
+ */
+function applyItemStatus(item, status, allClaims) {
+  item.status = status;
+  if (status === "Returned" || status === "Closed") {
+    for (const claim of allClaims) {
+      if (claim.itemId === item.id && claim.status === "Pending") claim.status = "Rejected";
+    }
+  }
+}
+
+function decideClaimState(claim, item, approved, allClaims) {
+  if (claim.status !== "Pending") return null;
+  if (approved && item && (item.status === "Returned" || item.status === "Closed")) return null;
+  claim.status = approved ? "Approved" : "Rejected";
+  if (item) {
+    if (approved) {
+      item.status = "Returned";
+      for (const other of allClaims) {
+        if (other.id !== claim.id && other.itemId === item.id && other.status === "Pending") {
+          other.status = "Rejected";
+        }
+      }
+    } else if (item.status === "Claim Pending"
+        && !allClaims.some((c) => c.itemId === item.id && c.status === "Pending")) {
+      item.status = "Open";
+    }
+  }
+  return claim.status;
 }
 
 function adminChangeStatus(status) {
   if (role !== "Administrator") return showMessage("Lost and Found Desk", "<p>Only the administrator can change report status.</p>");
   const item = findItem(selectedItemId);
   if (!item) return showMessage("Lost and Found Desk", "<p>Please select an item first.</p>");
-  if (confirm(`Mark ${item.id} - ${item.title} as ${status.toLowerCase()}?`)) {
-    item.status = status;
-    saveData();
+  const pending = claims.filter((c) => c.itemId === item.id && c.status === "Pending").length;
+  const note = pending ? ` Its ${pending} pending claim(s) will be rejected.` : "";
+  if (confirm(`Mark ${item.id} - ${item.title} as ${status.toLowerCase()}?${note}`)) {
+    applyItemStatus(item, status, claims);
+    const savedOk = saveData();
     renderAll();
+    if (!savedOk) showMessage("Could not save", SAVE_WARNING);
   }
 }
 
@@ -543,8 +614,9 @@ function deleteSelected() {
     items = items.filter((i) => i.id !== item.id);
     claims = claims.filter((c) => c.itemId !== item.id);
     selectedItemId = null;
-    saveData();
+    const savedOk = saveData();
     renderAll();
+    if (!savedOk) showMessage("Could not save", SAVE_WARNING);
   }
 }
 
@@ -556,27 +628,19 @@ function decideClaim(approved) {
     return showMessage("Lost and Found Desk", `<p>This claim has already been ${claim.status.toLowerCase()}.</p>`);
   }
   const item = findItem(claim.itemId);
+  if (approved && item && (item.status === "Returned" || item.status === "Closed")) {
+    return showMessage("Lost and Found Desk",
+      `<p>This item is already ${item.status.toLowerCase()}, so the claim cannot be approved. Reject it to close the claim.</p>`);
+  }
   const question = approved
     ? `Approve claim ${claim.id} and hand "${item ? item.title : claim.itemId}" to ${claim.claimantName}?`
     : `Reject claim ${claim.id} by ${claim.claimantName}?`;
   if (!confirm(question)) return;
 
-  claim.status = approved ? "Approved" : "Rejected";
-  if (item) {
-    if (approved) {
-      item.status = "Returned";
-      for (const other of claims) {
-        if (other.id !== claim.id && other.itemId === item.id && other.status === "Pending") {
-          other.status = "Rejected";
-        }
-      }
-    } else if (item.status === "Claim Pending"
-        && !claims.some((c) => c.itemId === item.id && c.status === "Pending")) {
-      item.status = "Open";
-    }
-  }
-  saveData();
+  decideClaimState(claim, item, approved, claims);
+  const savedOk = saveData();
   renderAll();
+  if (!savedOk) showMessage("Could not save", SAVE_WARNING);
 }
 
 /* ------------------------------------------------------------------- export */
@@ -707,8 +771,9 @@ function init() {
       seedData();
       selectedItemId = null;
       selectedClaimId = null;
-      saveData();
+      const savedOk = saveData();
       renderAll();
+      if (!savedOk) showMessage("Could not save", SAVE_WARNING);
     }
   });
 }
@@ -722,6 +787,7 @@ document.addEventListener("DOMContentLoaded", init);
 if (typeof module !== "undefined" && module.exports) {
   module.exports = { validPhone, validEmail, validRegNo, csvCell, meaningfulWords,
     findMatches, today, localDate, validDateText, parseSavedData,
-    itemSearchText, claimSearchText, pill,
+    itemSearchText, claimSearchText, searchMatches, pill, saveData,
+    applyItemStatus, decideClaimState,
     _setData: (i, c) => { items = i; claims = c; } };
 }

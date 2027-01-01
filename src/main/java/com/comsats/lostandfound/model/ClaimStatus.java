@@ -22,6 +22,7 @@ public enum ClaimStatus {
                 return status;
             }
         }
-        return PENDING;
+        // Unknown text must not silently reopen a decided claim as pending.
+        throw new IllegalArgumentException("Unknown claim status: " + text);
     }
 }

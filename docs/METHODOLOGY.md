@@ -35,8 +35,8 @@ Three specific weaknesses were identified:
 
 | Role | Can do |
 |---|---|
-| Student | Report lost/found items, search and filter, view smart matches, file a claim with proof, edit reports, export CSV |
-| Administrator (lost and found desk) | Everything a student can do, plus approve/reject claims, mark items returned, close reports and delete records |
+| Student | Report lost/found items, search and filter, view smart matches, file a claim with proof. Reporter contact details and claim proof are administrator-only, and student search never indexes them |
+| Administrator (lost and found desk) | Everything a student can do, plus edit reports, approve/reject claims, mark items returned, close reports, delete records and export CSV with contact details |
 
 Administrator login for testing: `admin` / `admin123`. Students continue without a password.
 

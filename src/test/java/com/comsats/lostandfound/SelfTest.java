@@ -145,6 +145,63 @@ public class SelfTest {
         }
         check(!tempLeftBehind, "atomic CSV saves leave no temporary files behind");
 
+        // Multi-word search: words may appear anywhere, in any order, and
+        // tokenising must not turn private fields into a student oracle.
+        check(service.searchItems("scarf auditorium", "All", "All", "All", "All")
+                        .stream().anyMatch(item -> item.getId().equals(privateItem.getId())),
+                "multi-word search matches words in any order");
+        check(service.searchItems("scarf SP22-BCS-999", "All", "All", "All", "All").isEmpty(),
+                "multi-word student search still cannot probe private fields");
+
+        // Returning/closing an item settles its pending claims.
+        Claim keysClaim = service.addClaim(keys.getId(), "Owner", "SP22-BCS-010",
+                "0300-2222222", "owner@example.com", "Ring has a blue bead.");
+        check(keysClaim != null, "claim can be filed again after an earlier rejection");
+        service.changeStatus(keys, ItemStatus.CLOSED);
+        check(keysClaim.getStatus() == ClaimStatus.REJECTED,
+                "closing an item rejects its pending claims instead of stranding them");
+
+        // Unknown status text in a hand-edited CSV must not resurrect records.
+        boolean itemStatusThrew = false;
+        try {
+            ItemStatus.fromLabel("Returend");
+        } catch (IllegalArgumentException expected) {
+            itemStatusThrew = true;
+        }
+        check(itemStatusThrew, "unknown item status is rejected, not treated as open");
+        boolean claimStatusThrew = false;
+        try {
+            ClaimStatus.fromLabel("Approvd");
+        } catch (IllegalArgumentException expected) {
+            claimStatusThrew = true;
+        }
+        check(claimStatusThrew, "unknown claim status is rejected, not treated as pending");
+
+        // Damaged CSV files: duplicates, unknown statuses and blank records
+        // are skipped, the one good record of each kind survives.
+        Path damaged = Files.createTempDirectory("lost-and-found-damaged");
+        Files.writeString(damaged.resolve("items.csv"),
+                CsvStorage.ITEMS_HEADER + "\n"
+                        + "LF-F-2001,Found,Blue cap,Clothing,Blue,,Blue cap.,Cafeteria,Islamabad,"
+                        + LocalDate.now() + ",Finder,SP22-BCS-002,0300-7654321,finder@example.com,Open\n"
+                        + "LF-F-2001,Found,Duplicate cap,Clothing,Blue,,Copy.,Cafeteria,Islamabad,"
+                        + LocalDate.now() + ",Finder,SP22-BCS-002,0300-7654321,finder@example.com,Open\n"
+                        + "LF-F-2002,Found,Typo status,Clothing,Blue,,Cap.,Cafeteria,Islamabad,"
+                        + LocalDate.now() + ",Finder,SP22-BCS-002,0300-7654321,finder@example.com,Returend\n");
+        Files.writeString(damaged.resolve("claims.csv"),
+                CsvStorage.CLAIMS_HEADER + "\n"
+                        + "CLM-6001,LF-F-2001,Owner,SP22-BCS-010,0300-2222222,owner@example.com,"
+                        + "Cap has a star.," + LocalDate.now() + ",Pending\n"
+                        + "CLM-6001,LF-F-2001,Copy,SP22-BCS-011,0300-2222223,copy@example.com,"
+                        + "Copy.," + LocalDate.now() + ",Pending\n"
+                        + "CLM-6002,LF-F-2001,Typo,SP22-BCS-012,0300-2222224,typo@example.com,"
+                        + "Typo.," + LocalDate.now() + ",Approvd\n");
+        LostAndFoundService damagedService = new LostAndFoundService(new CsvStorage(damaged));
+        check(damagedService.getItems().size() == 1,
+                "damaged items.csv keeps only the one good record");
+        check(damagedService.getClaims().size() == 1,
+                "damaged claims.csv keeps only the one good record");
+
         check(service.deleteItem(lost.getId()), "item can be deleted");
         check(service.findItem(lost.getId()) == null, "deleted item is gone");
 
@@ -173,6 +230,8 @@ public class SelfTest {
         check(!Validators.isValidEmail("a@@b.com"), "email with two @ signs rejected");
         check(Validators.parsePastOrToday("2999-01-01") == null, "future date rejected");
         check(Validators.parsePastOrToday("not-a-date") == null, "garbage date rejected");
+        check(Validators.parsePastOrToday("2026-02-31") == null,
+                "impossible calendar date rejected, not moved to 28 February");
     }
 
     private static void check(boolean condition, String name) {

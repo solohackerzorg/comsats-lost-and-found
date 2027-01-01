@@ -30,7 +30,7 @@ handed in. This system gives the university one organised lost and found desk.
 | Feature | Detail |
 |---|---|
 | Report lost / found | Title, category, colour, brand, description, exact location, campus, date and reporter contact details |
-| Search and filter | Instant keyword search plus filters for type, status, category and campus. Browser rows are keyboard selectable (Tab, then Enter) |
+| Search and filter | Instant multi-word keyword search ("wallet library" matches words in any order) plus filters for type, status, category and campus. Browser rows are keyboard selectable (Tab, then Enter) |
 | Smart matching | Every lost report is scored against found reports (category, shared words, colour, location, campus, date closeness) |
 | Proof-based claims | The claimant describes a private identifying detail only the real owner would know |
 | Administrator approval | The desk verifies the proof, approves the claim, the item is marked returned and rival claims are rejected automatically |
@@ -86,7 +86,7 @@ data/activity.log.txt  timestamped log of reports, claims and decisions
 ```
 
 Delete the `data` folder to start again with fresh sample data, or edit the CSV files directly
-(they open in Excel). Damaged lines in a CSV are skipped instead of crashing the program.
+(they open in Excel). Damaged lines in a CSV (including duplicate IDs and unknown statuses) are skipped instead of crashing the program or quietly reopening returned items and decided claims.
 
 ### Run the self test
 
@@ -98,7 +98,7 @@ java -cp out com.comsats.lostandfound.SelfTest
 The test covers CSV quoting and formula-safe export, validation, smart matching
 (including the rule that an item found before it was lost cannot match), the full
 claim approval flow, duplicate-claim and double-decision guards, rejection of rival
-claims, reloading records from disk, privacy-safe search, atomic CSV saves and report generation (41 checks).
+claims, reloading records from disk, privacy-safe multi-word search, atomic CSV saves, damaged-CSV handling and report generation (50 checks).
 
 The browser edition has its own regression tests:
 

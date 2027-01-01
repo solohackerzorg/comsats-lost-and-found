@@ -72,8 +72,18 @@ public class CsvStorage {
                 }
                 try {
                     List<String> f = CsvUtil.parseLine(line);
-                    if (f.size() < 15) {
+                    if (f.size() < 15 || f.get(0).isBlank() || f.get(2).isBlank()) {
                         continue; // incomplete line: skip it, keep the rest
+                    }
+                    boolean duplicate = false;
+                    for (Item existing : items) {
+                        if (existing.getId().equalsIgnoreCase(f.get(0))) {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if (duplicate) {
+                        continue; // one record per ID, first copy wins
                     }
                     items.add(new Item(
                             f.get(0), ItemType.fromLabel(f.get(1)), f.get(2), f.get(3), f.get(4),
@@ -125,8 +135,18 @@ public class CsvStorage {
                 }
                 try {
                     List<String> f = CsvUtil.parseLine(line);
-                    if (f.size() < 9) {
+                    if (f.size() < 9 || f.get(0).isBlank() || f.get(1).isBlank()) {
                         continue;
+                    }
+                    boolean duplicate = false;
+                    for (Claim existing : claims) {
+                        if (existing.getId().equalsIgnoreCase(f.get(0))) {
+                            duplicate = true;
+                            break;
+                        }
+                    }
+                    if (duplicate) {
+                        continue; // one record per ID, first copy wins
                     }
                     claims.add(new Claim(
                             f.get(0), f.get(1), f.get(2), f.get(3), f.get(4), f.get(5), f.get(6),

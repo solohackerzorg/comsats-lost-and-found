@@ -666,6 +666,12 @@ public class LostAndFoundApp extends JFrame {
             return;
         }
         Item item = service.findItem(claim.getItemId());
+        if (approved && item != null && (item.getStatus() == ItemStatus.RETURNED
+                || item.getStatus() == ItemStatus.CLOSED)) {
+            warn("This item is already " + item.getStatus().label().toLowerCase()
+                    + ", so the claim cannot be approved. Reject it to close the claim.");
+            return;
+        }
         String itemName = item == null ? claim.getItemId() : item.getTitle();
         int answer = JOptionPane.showConfirmDialog(this,
                 (approved

@@ -129,6 +129,16 @@ public class LostAndFoundService {
 
     public void changeStatus(Item item, ItemStatus status) {
         item.setStatus(status);
+        if (status == ItemStatus.RETURNED || status == ItemStatus.CLOSED) {
+            // The item can no longer be handed over, so settle its pending
+            // claims instead of leaving them pending forever.
+            for (Claim claim : claims) {
+                if (claim.getItemId().equalsIgnoreCase(item.getId())
+                        && claim.getStatus() == ClaimStatus.PENDING) {
+                    claim.setStatus(ClaimStatus.REJECTED);
+                }
+            }
+        }
         saveQuietly();
         storage.log("Item " + item.getId() + " marked " + status.label());
     }
@@ -149,7 +159,7 @@ public class LostAndFoundService {
         String needle = keyword == null ? "" : keyword.trim().toLowerCase();
 
         for (Item item : items) {
-            if (!needle.isEmpty() && !item.searchableText(includePrivate).contains(needle)) {
+            if (!matchesKeyword(item.searchableText(includePrivate), needle)) {
                 continue;
             }
             if (!isAll(type) && !item.getType().label().equalsIgnoreCase(type)) {
@@ -263,7 +273,7 @@ public class LostAndFoundService {
         List<Claim> result = new ArrayList<>();
         String needle = keyword == null ? "" : keyword.trim().toLowerCase();
         for (Claim claim : claims) {
-            if (!needle.isEmpty() && !claim.searchableText(includePrivate).contains(needle)) {
+            if (!matchesKeyword(claim.searchableText(includePrivate), needle)) {
                 continue;
             }
             if (!isAll(status) && !claim.getStatus().label().equalsIgnoreCase(status)) {
@@ -487,6 +497,24 @@ public class LostAndFoundService {
             }
         }
         return "CLM-" + (highest + 1);
+    }
+
+    /**
+     * Multi-word search: every word must appear somewhere in the record, in
+     * any order ("wallet library" finds the wallet handed in at the
+     * library). The text searched is role-aware, so private fields stay
+     * unfindable for students even word by word.
+     */
+    private boolean matchesKeyword(String searchableText, String needle) {
+        if (needle.isEmpty()) {
+            return true;
+        }
+        for (String word : needle.split("\\s+")) {
+            if (!searchableText.contains(word)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private boolean isAll(String filter) {

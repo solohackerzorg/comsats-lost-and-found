@@ -23,6 +23,8 @@ public enum ItemStatus {
                 return status;
             }
         }
-        return OPEN;
+        // Unknown text must not silently resurrect a returned item as open:
+        // the storage layer skips the damaged line instead.
+        throw new IllegalArgumentException("Unknown item status: " + text);
     }
 }

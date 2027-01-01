@@ -3,11 +3,15 @@ package com.comsats.lostandfound.util;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 
 /** Input checking shared by every form in the application. */
 public final class Validators {
 
-    public static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd");
+    // STRICT so impossible dates such as 2026-02-31 are rejected instead of
+    // being quietly moved to 28 February; uuuu is the strict-mode year.
+    public static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter
+            .ofPattern("uuuu-MM-dd").withResolverStyle(ResolverStyle.STRICT);
 
     private Validators() {
     }

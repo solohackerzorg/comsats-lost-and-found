@@ -7,8 +7,6 @@
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 img{max-width:100%}
-html{-webkit-text-size-adjust:100%}
-img{max-width:100%}
 body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--text)}
 h1,h2,h3{margin:0}
 button{font:inherit;cursor:pointer}

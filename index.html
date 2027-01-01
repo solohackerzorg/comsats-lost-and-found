@@ -87,7 +87,7 @@
 <body>
 
 <!-- Welcome / login -->
-<div id="loginOverlay" class="overlay">
+<div id="loginOverlay" class="overlay" role="dialog" aria-modal="true" aria-label="Sign in">
   <div class="login-card">
     <img class="login-logo" src="assets/comsats-logo.png" alt="COMSATS University Islamabad logo">
     <p class="login-uni">COMSATS University Islamabad</p>
@@ -124,11 +124,11 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="dashboard" aria-selected="true">Dashboard</button>
-  <button class="tab" data-tab="items" aria-selected="false">Lost &amp; Found Items</button>
-  <button class="tab" data-tab="claims" aria-selected="false">Claims</button>
-  <button class="tab" data-tab="reports" aria-selected="false">Reports</button>
-  <button class="tab" data-tab="about" aria-selected="false">About COMSATS</button>
+  <button class="tab active" data-tab="dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="true">Dashboard</button>
+  <button class="tab" data-tab="items" role="tab" aria-controls="tab-items" aria-selected="false">Lost &amp; Found Items</button>
+  <button class="tab" data-tab="claims" role="tab" aria-controls="tab-claims" aria-selected="false">Claims</button>
+  <button class="tab" data-tab="reports" role="tab" aria-controls="tab-reports" aria-selected="false">Reports</button>
+  <button class="tab" data-tab="about" role="tab" aria-controls="tab-about" aria-selected="false">About COMSATS</button>
 </nav>
 
 <main>
@@ -159,7 +159,7 @@
   <!-- Items -->
   <section id="tab-items" class="page">
     <div class="filters card">
-      <label>Search<input id="itemSearch" type="search" placeholder="Title, ID, category, place..."></label>
+      <label>Search<input id="itemSearch" type="search" placeholder="Try: wallet library (words in any order)"></label>
       <label>Type<select id="typeFilter"><option>All</option><option>Lost</option><option>Found</option></select></label>
       <label>Status<select id="statusFilter"><option>All</option><option>Open</option><option>Claim Pending</option><option>Returned</option><option>Closed</option></select></label>
       <label>Category<select id="categoryFilter"></select></label>
