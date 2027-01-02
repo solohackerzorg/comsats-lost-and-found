@@ -91,7 +91,7 @@
   <div class="login-card">
     <img class="login-logo" src="assets/comsats-logo.png" alt="COMSATS University Islamabad logo">
     <p class="login-uni">COMSATS University Islamabad</p>
-    <h1>Lost and Found<br>Management System</h1>
+    <p class="login-title">Lost and Found<br>Management System</p>
     <p class="login-sub">Report a lost item, hand in a found item, and get belongings back to their owners.</p>
     <label>Administrator username
       <input id="loginUser" type="text" value="admin" autocomplete="username">
@@ -124,16 +124,16 @@
 </header>
 
 <nav class="tabs" role="tablist">
-  <button class="tab active" data-tab="dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="true">Dashboard</button>
-  <button class="tab" data-tab="items" role="tab" aria-controls="tab-items" aria-selected="false">Lost &amp; Found Items</button>
-  <button class="tab" data-tab="claims" role="tab" aria-controls="tab-claims" aria-selected="false">Claims</button>
-  <button class="tab" data-tab="reports" role="tab" aria-controls="tab-reports" aria-selected="false">Reports</button>
-  <button class="tab" data-tab="about" role="tab" aria-controls="tab-about" aria-selected="false">About COMSATS</button>
+  <button class="tab active" id="tabbtn-dashboard" data-tab="dashboard" role="tab" aria-controls="tab-dashboard" aria-selected="true">Dashboard</button>
+  <button class="tab" id="tabbtn-items" data-tab="items" role="tab" aria-controls="tab-items" aria-selected="false">Lost &amp; Found Items</button>
+  <button class="tab" id="tabbtn-claims" data-tab="claims" role="tab" aria-controls="tab-claims" aria-selected="false">Claims</button>
+  <button class="tab" id="tabbtn-reports" data-tab="reports" role="tab" aria-controls="tab-reports" aria-selected="false">Reports</button>
+  <button class="tab" id="tabbtn-about" data-tab="about" role="tab" aria-controls="tab-about" aria-selected="false">About COMSATS</button>
 </nav>
 
 <main>
   <!-- Dashboard -->
-  <section id="tab-dashboard" class="page active">
+  <section id="tab-dashboard" class="page active" role="tabpanel" aria-labelledby="tabbtn-dashboard">
     <div class="stats" id="stats"></div>
     <div class="dash-grid">
       <div class="card">
@@ -157,7 +157,7 @@
   </section>
 
   <!-- Items -->
-  <section id="tab-items" class="page">
+  <section id="tab-items" class="page" role="tabpanel" aria-labelledby="tabbtn-items">
     <div class="filters card">
       <label>Search<input id="itemSearch" type="search" placeholder="Try: wallet library (words in any order)"></label>
       <label>Type<select id="typeFilter"><option>All</option><option>Lost</option><option>Found</option></select></label>
@@ -182,9 +182,9 @@
   </section>
 
   <!-- Claims -->
-  <section id="tab-claims" class="page">
+  <section id="tab-claims" class="page" role="tabpanel" aria-labelledby="tabbtn-claims">
     <div class="filters card">
-      <label>Search<input id="claimSearch" type="search" placeholder="Claimant, item, ID..."></label>
+      <label>Search<input id="claimSearch" type="search" placeholder="Try: claimant name (words in any order)"></label>
       <label>Status<select id="claimStatusFilter"><option>All</option><option>Pending</option><option>Approved</option><option>Rejected</option></select></label>
       <p class="filter-note">Approving a claim marks the item returned and rejects other pending claims on it.</p>
     </div>
@@ -195,12 +195,13 @@
     <div class="actions">
       <button class="btn primary admin-only" id="approveBtn">Approve Claim and Return Item</button>
       <button class="btn secondary admin-only" id="rejectBtn">Reject Claim</button>
+      <button class="btn secondary admin-only" id="exportClaimsBtn">Export Filtered Claims CSV</button>
       <span class="admin-note" id="claimAdminNote">Only the administrator can approve or reject claims.</span>
     </div>
   </section>
 
   <!-- Reports -->
-  <section id="tab-reports" class="page">
+  <section id="tab-reports" class="page" role="tabpanel" aria-labelledby="tabbtn-reports">
     <div class="card">
       <h2>Administration summary report</h2>
       <pre id="reportText" class="report"></pre>
@@ -214,7 +215,7 @@
   </section>
 
   <!-- About -->
-  <section id="tab-about" class="page">
+  <section id="tab-about" class="page" role="tabpanel" aria-labelledby="tabbtn-about">
     <div class="card about-grid">
       <div class="about-left">
         <img src="assets/comsats-logo.png" alt="COMSATS University Islamabad logo">

@@ -30,7 +30,7 @@ a{color:var(--blue)}
 .login-card{background:#fff;border-radius:22px;box-shadow:var(--shadow);max-width:560px;width:100%;padding:34px 40px;text-align:center;max-height:94vh;overflow:auto}
 .login-logo{width:118px;height:118px;object-fit:contain}
 .login-uni{color:var(--purple);font-weight:800;font-size:18px;margin:12px 0 4px}
-.login-card h1{font-size:32px;line-height:1.15}
+.login-title{font-size:32px;line-height:1.15;font-weight:800}
 .login-sub{color:var(--muted);margin:10px 0 22px}
 .login-card label{text-align:left;margin-bottom:12px}
 .login-actions{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:18px}
@@ -174,7 +174,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:16px}
   .overlay{padding:10px}
   .login-card{padding:24px 18px;border-radius:20px}
   .login-logo{width:92px;height:92px}
-  .login-card h1{font-size:26px}
+  .login-title{font-size:26px}
   .login-actions{flex-direction:column}
   .login-actions .btn{width:100%}
   .modal{border-radius:18px}

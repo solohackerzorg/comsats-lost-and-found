@@ -175,3 +175,53 @@ test("a failed browser save is reported instead of silently losing records", () 
   assert.ok(stored.includes("items"));
   delete global.localStorage;
 });
+
+test("a claim whose item no longer exists cannot be approved, only rejected", () => {
+  const claim = { id: "CLM-1", itemId: "LF-F-404", status: "Pending" };
+  assert.equal(app.decideClaimState(claim, null, true, [claim]), null);
+  assert.equal(claim.status, "Pending", "nothing can be handed over, so approval is refused");
+  assert.equal(app.decideClaimState(claim, null, false, [claim]), "Rejected");
+});
+
+test("same category and campus alone is not a smart match", () => {
+  const lost = { id: "LF-L-1", type: "Lost", title: "Red umbrella", category: "Umbrella",
+    colour: "Red", brand: "", description: "crimson canopy", location: "Cafeteria",
+    campus: "Islamabad", date: "2026-01-01", status: "Open" };
+  const unrelated = { id: "LF-F-1", type: "Found", title: "Blue parasol", category: "Umbrella",
+    colour: "Blue", brand: "", description: "azure shade", location: "Hostel",
+    campus: "Islamabad", date: "2026-06-01", status: "Open" };
+  app._setData([lost, unrelated], []);
+  assert.deepEqual(app.findMatches(lost), [],
+    "category + campus (35) with no shared words, colour or location must not be suggested");
+  const settled = { ...lost, status: "Returned" };
+  const strong = { ...unrelated, title: "Red umbrella", colour: "Red",
+    description: "crimson canopy", location: "Cafeteria", date: "2026-01-02" };
+  app._setData([settled, strong], []);
+  assert.deepEqual(app.findMatches(settled), [], "a returned report needs no matches");
+});
+
+test("phone and email validation reject near-misses", () => {
+  assert.equal(app.validPhone("0300-123456"), false, "10-digit 03 number is a mobile missing a digit");
+  assert.equal(app.validPhone("051-9247000"), true, "campus landline still accepted");
+  assert.equal(app.validPhone("call 0300-1234567"), false, "letters are not a phone number");
+  assert.equal(app.validEmail("a..b@example.com"), false);
+  assert.equal(app.validEmail(".a@example.com"), false);
+  assert.equal(app.validEmail("a@-example.com"), false);
+  assert.equal(app.validEmail("a@example.c"), false);
+  assert.equal(app.validEmail("first.last@comsats.edu.pk"), true);
+});
+
+test("claims CSV export is administrator-only and formula-safe", () => {
+  const item = { id: "LF-F-1", title: "Wallet" };
+  const claim = { id: "CLM-1", itemId: "LF-F-1", claimantName: "=cmd|calc",
+    registrationNo: "SP22-BCS-010", phone: "0300-2222222", email: "o@example.com",
+    proof: "Star sticker, inside flap", date: "2026-12-20", status: "Pending" };
+  app._setData([item], [claim]);
+  assert.equal(app.claimsCsv([claim], false), null,
+    "students must never export claimant contact details or proof");
+  const csv = app.claimsCsv([claim], true);
+  assert.ok(csv.startsWith("ClaimID,ItemID,ItemTitle,Claimant,RegistrationNo,Phone,Email,Proof,Date,Status"));
+  assert.ok(csv.includes("'=cmd|calc"), "formula claimant name is neutralised");
+  assert.ok(csv.includes('"Star sticker, inside flap"'), "proof with a comma is quoted");
+  assert.ok(csv.includes("Wallet"), "item title is included for the desk register");
+});

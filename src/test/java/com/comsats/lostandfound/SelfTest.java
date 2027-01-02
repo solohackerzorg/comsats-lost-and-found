@@ -202,6 +202,53 @@ public class SelfTest {
         check(damagedService.getClaims().size() == 1,
                 "damaged claims.csv keeps only the one good record");
 
+        // Same category and campus alone (35 points) is not a match: a
+        // suggestion needs shared words, the same colour or the same place.
+        Item umbrellaLost = service.addItem(ItemType.LOST, "Red umbrella", "Umbrella", "Red",
+                "", "Crimson canopy.", "Cafeteria", "Islamabad",
+                LocalDate.now().minusDays(60), "Owner", "SP22-BCS-010",
+                "0300-2222222", "owner@example.com");
+        Item parasolFound = service.addItem(ItemType.FOUND, "Blue parasol", "Umbrella", "Blue",
+                "", "Azure shade.", "Hostel", "Islamabad",
+                LocalDate.now(), "Finder", "SP22-BCS-002",
+                "0300-7654321", "finder@example.com");
+        check(service.findMatches(umbrellaLost).stream()
+                        .noneMatch(m -> m.item().getId().equals(parasolFound.getId())),
+                "category + campus alone does not suggest a match");
+        service.changeStatus(umbrellaLost, ItemStatus.RETURNED);
+        check(service.findMatches(umbrellaLost).isEmpty(),
+                "a returned report needs no matches");
+
+        // A claim whose item no longer exists cannot be approved (there is
+        // nothing to hand over); rejecting it still closes the claim.
+        Path orphan = Files.createTempDirectory("lost-and-found-orphan");
+        Files.writeString(orphan.resolve("claims.csv"),
+                CsvStorage.CLAIMS_HEADER + "\n"
+                        + "CLM-7001,LF-F-404,Owner,SP22-BCS-010,0300-2222222,owner@example.com,"
+                        + "Star sticker.," + LocalDate.now() + ",Pending\n");
+        LostAndFoundService orphanService = new LostAndFoundService(new CsvStorage(orphan));
+        Claim orphanClaim = orphanService.findClaim("CLM-7001");
+        orphanService.decideClaim(orphanClaim, true);
+        check(orphanClaim.getStatus() == ClaimStatus.PENDING,
+                "claim on a missing item cannot be approved");
+        orphanService.decideClaim(orphanClaim, false);
+        check(orphanClaim.getStatus() == ClaimStatus.REJECTED,
+                "claim on a missing item can still be rejected");
+
+        // Claims register export: header, item title, quoted proof and
+        // formula-shaped claimant names neutralised for spreadsheets.
+        Path claimsExport = temp.resolve("claims-export.csv");
+        service.exportClaimsCsv(List.of(new Claim("CLM-8001", parasolFound.getId(),
+                "=cmd|calc", "SP22-BCS-010", "0300-2222222", "owner@example.com",
+                "Star sticker, inside flap", LocalDate.now(), ClaimStatus.PENDING)),
+                claimsExport);
+        String exported = Files.readString(claimsExport);
+        check(exported.startsWith("ClaimID,ItemID,ItemTitle,Claimant,")
+                        && exported.contains("Blue parasol")
+                        && exported.contains("'=cmd|calc")
+                        && exported.contains("\"Star sticker, inside flap\""),
+                "claims CSV export is complete and formula-safe");
+
         check(service.deleteItem(lost.getId()), "item can be deleted");
         check(service.findItem(lost.getId()) == null, "deleted item is gone");
 
@@ -232,6 +279,15 @@ public class SelfTest {
         check(Validators.parsePastOrToday("not-a-date") == null, "garbage date rejected");
         check(Validators.parsePastOrToday("2026-02-31") == null,
                 "impossible calendar date rejected, not moved to 28 February");
+        check(!Validators.isValidPhone("0300-123456"),
+                "10-digit 03 number is a mobile missing a digit, not a landline");
+        check(Validators.isValidPhone("051-9247000"), "campus landline accepted");
+        check(!Validators.isValidPhone("call 0300-1234567"),
+                "letters are not a phone number");
+        check(!Validators.isValidEmail("a..b@example.com"),
+                "email with consecutive dots rejected");
+        check(!Validators.isValidEmail("a@-example.com"),
+                "email domain label cannot start with a hyphen");
     }
 
     private static void check(boolean condition, String name) {

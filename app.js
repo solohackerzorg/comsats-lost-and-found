@@ -151,11 +151,18 @@ function nextClaimId() {
 /* -------------------------------------------------------------- validation */
 
 const validPhone = (phone) => {
-  let digits = String(phone).replace(/\D/g, "");
+  const text = String(phone).trim();
+  if (!/^[+0-9][0-9\s()\-]*$/.test(text)) return false; // digits and separators only
+  let digits = text.replace(/\D/g, "");
   if (digits.startsWith("92") && digits.length === 12) digits = "0" + digits.slice(2);
-  return (digits.length === 11 && digits.startsWith("03")) || (digits.length === 10 && digits.startsWith("0"));
+  // Mobiles are 11 digits (03xx...); a 10-digit number starting 03 is a
+  // mobile missing a digit, not a landline.
+  return (digits.length === 11 && digits.startsWith("03"))
+    || (digits.length === 10 && digits.startsWith("0") && !digits.startsWith("03"));
 };
-const validEmail = (email) => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(String(email).trim());
+const validEmail = (email) =>
+  /^[A-Za-z0-9_%+-]+(\.[A-Za-z0-9_%+-]+)*@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\.[A-Za-z]{2,}$/
+    .test(String(email).trim());
 const validRegNo = (reg) => /^[A-Z]{2}[0-9]{2}-[A-Z]{2,4}-[0-9]{3}$/i.test(String(reg).trim())
   || /^STAFF-[0-9]{3}$/i.test(String(reg).trim());
 
@@ -176,6 +183,7 @@ function meaningfulWords(text) {
 }
 
 function findMatches(source) {
+  if (source.status === "Returned" || source.status === "Closed") return [];
   const sourceWords = meaningfulWords(source.title + " " + source.description + " " + (source.brand || ""));
   const matches = [];
   for (const candidate of items) {
@@ -191,12 +199,20 @@ function findMatches(source) {
     let shared = 0;
     for (const word of sourceWords) if (candidateWords.has(word)) shared++;
     if (shared > 0) { score += Math.min(30, shared * 10); reasons.push(shared + " matching word" + (shared === 1 ? "" : "s")); }
-    if (source.colour && (candidate.colour || "").toLowerCase() === source.colour.toLowerCase()) { score += 15; reasons.push("same colour"); }
-    if (candidate.location === source.location) { score += 15; reasons.push("same location"); }
+    const sameColour = Boolean(source.colour && source.colour.trim()
+      && (candidate.colour || "").trim().toLowerCase() === source.colour.trim().toLowerCase());
+    if (sameColour) { score += 15; reasons.push("same colour"); }
+    const sameLocation = candidate.location === source.location;
+    if (sameLocation) { score += 15; reasons.push("same location"); }
     if (candidate.campus === source.campus) { score += 5; reasons.push("same campus"); }
     const daysApart = Math.abs((new Date(source.date) - new Date(candidate.date)) / 86400000);
     if (daysApart <= 7) { score += 5; reasons.push("dates are close"); }
-    if (score >= 35) matches.push({ item: candidate, score: Math.min(score, 100), reasons });
+    // Category + campus alone reaches 35 with nothing actually in common,
+    // so a suggestion needs a substantive signal: shared words, the same
+    // colour, or the same location.
+    if (score >= 35 && (shared > 0 || sameColour || sameLocation)) {
+      matches.push({ item: candidate, score: Math.min(score, 100), reasons });
+    }
   }
   return matches.sort((a, b) => b.score - a.score);
 }
@@ -444,7 +460,7 @@ function submitItemForm(event) {
   const data = Object.fromEntries(new FormData(form).entries());
   const problem = !data.title.trim() ? "Please enter the item title."
     : !data.description.trim() ? "Please describe the item so it can be recognised."
-    : (!data.date || data.date > today()) ? "Please enter a valid date. Future dates are not allowed."
+    : (!validDateText(data.date || "") || data.date > today()) ? "Please enter a valid date. Future dates are not allowed."
     : validatePerson({ name: data.reporterName, registrationNo: data.registrationNo, phone: data.phone, email: data.email });
   if (problem) {
     $("itemFormError").textContent = problem;
@@ -513,6 +529,13 @@ function submitClaimForm(event) {
     $("claimFormError").hidden = false;
     return;
   }
+  const claimItem = findItem(claimItemId);
+  if (!claimItem || claimItem.type !== "Found"
+      || claimItem.status === "Returned" || claimItem.status === "Closed") {
+    $("claimFormError").textContent = "This item is no longer available to claim. Please close this form and choose another found item.";
+    $("claimFormError").hidden = false;
+    return;
+  }
   const regNo = data.registrationNo.trim().toUpperCase();
   if (claims.some((c) => c.itemId === claimItemId && c.status === "Pending"
       && c.registrationNo.toUpperCase() === regNo)) {
@@ -574,7 +597,9 @@ function applyItemStatus(item, status, allClaims) {
 
 function decideClaimState(claim, item, approved, allClaims) {
   if (claim.status !== "Pending") return null;
-  if (approved && item && (item.status === "Returned" || item.status === "Closed")) return null;
+  // Approving hands the item over, so the item must still exist and must
+  // not already be returned or closed (one item is never given twice).
+  if (approved && (!item || item.status === "Returned" || item.status === "Closed")) return null;
   claim.status = approved ? "Approved" : "Rejected";
   if (item) {
     if (approved) {
@@ -628,6 +653,10 @@ function decideClaim(approved) {
     return showMessage("Lost and Found Desk", `<p>This claim has already been ${claim.status.toLowerCase()}.</p>`);
   }
   const item = findItem(claim.itemId);
+  if (approved && !item) {
+    return showMessage("Lost and Found Desk",
+      "<p>The item for this claim no longer exists, so there is nothing to hand over. Reject the claim to close it.</p>");
+  }
   if (approved && item && (item.status === "Returned" || item.status === "Closed")) {
     return showMessage("Lost and Found Desk",
       `<p>This item is already ${item.status.toLowerCase()}, so the claim cannot be approved. Reject it to close the claim.</p>`);
@@ -656,8 +685,36 @@ function download(filename, content, type) {
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
+  document.body.appendChild(link); // Firefox ignores clicks on detached links
   link.click();
+  link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+/*
+ * Claims register for the desk: claimant contact details and proof are
+ * administrator-only, so this returns null for students instead of a file.
+ * Cells go through csvCell, so a formula-shaped name or proof cannot run
+ * when the register is opened in a spreadsheet.
+ */
+function claimsCsv(rows, isAdmin) {
+  if (!isAdmin) return null;
+  const header = "ClaimID,ItemID,ItemTitle,Claimant,RegistrationNo,Phone,Email,Proof,Date,Status";
+  const lines = rows.map((c) => {
+    const item = findItem(c.itemId);
+    return [c.id, c.itemId, item ? item.title : "(deleted item)", c.claimantName,
+      c.registrationNo, c.phone, c.email, c.proof, c.date, c.status].map(csvCell).join(",");
+  });
+  return [header, ...lines].join("\n");
+}
+
+function exportClaimsCsv() {
+  const csv = claimsCsv(visibleClaims(), role === "Administrator");
+  if (csv === null) {
+    return showMessage("Lost and Found Desk",
+      "<p>Only the administrator can export claims with contact details and proof.</p>");
+  }
+  download("lost-and-found-claims.csv", csv, "text/csv");
 }
 
 function exportCsv(rows) {
@@ -759,6 +816,7 @@ function init() {
   $("closeBtn").addEventListener("click", () => adminChangeStatus("Closed"));
   $("deleteBtn").addEventListener("click", deleteSelected);
   $("exportBtn").addEventListener("click", () => exportCsv(visibleItems()));
+  $("exportClaimsBtn").addEventListener("click", exportClaimsCsv);
   $("approveBtn").addEventListener("click", () => decideClaim(true));
   $("rejectBtn").addEventListener("click", () => decideClaim(false));
   $("refreshReportBtn").addEventListener("click", renderAll);
@@ -788,6 +846,6 @@ if (typeof module !== "undefined" && module.exports) {
   module.exports = { validPhone, validEmail, validRegNo, csvCell, meaningfulWords,
     findMatches, today, localDate, validDateText, parseSavedData,
     itemSearchText, claimSearchText, searchMatches, pill, saveData,
-    applyItemStatus, decideClaimState,
+    applyItemStatus, decideClaimState, claimsCsv,
     _setData: (i, c) => { items = i; claims = c; } };
 }

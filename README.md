@@ -36,7 +36,7 @@ handed in. This system gives the university one organised lost and found desk.
 | Administrator approval | The desk verifies the proof, approves the claim, the item is marked returned and rival claims are rejected automatically |
 | Roles | Students report, search and claim. The administrator can also edit reports, approve claims, mark items returned, close, delete and export reports. Reporter contact details and claim proof are visible to the administrator only, so no one can copy another claimant's proof. Student search never indexes those private fields either, so they cannot be probed one search at a time |
 | Dashboard | Total, lost, found, returned, pending claims, recovery rate, recent reports and category breakdown |
-| Reports | Administration summary report, CSV export of filtered or all items |
+| Reports | Administration summary report, CSV export of filtered or all items, and an administrator-only claims register CSV (claimant contact details and proof, formula-safe) |
 | Persistence | Java version saves to CSV files with an activity log, written atomically so a crash mid-save cannot corrupt records. Browser version saves in the browser (localStorage) |
 | Validation | Pakistani mobile numbers, email, COMSATS registration numbers (for example `SP22-BCS-041`), no future dates |
 | All campuses | Islamabad, Lahore, Abbottabad, Wah, Attock, Sahiwal, Vehari and Virtual Campus |
@@ -98,7 +98,7 @@ java -cp out com.comsats.lostandfound.SelfTest
 The test covers CSV quoting and formula-safe export, validation, smart matching
 (including the rule that an item found before it was lost cannot match), the full
 claim approval flow, duplicate-claim and double-decision guards, rejection of rival
-claims, reloading records from disk, privacy-safe multi-word search, atomic CSV saves, damaged-CSV handling and report generation (50 checks).
+claims, reloading records from disk, privacy-safe multi-word search, atomic CSV saves, damaged-CSV handling, orphan-claim and weak-match guards, claims register export and report generation (60 checks).
 
 The browser edition has its own regression tests:
 
@@ -143,7 +143,7 @@ Java concepts used, as required by the course project:
 | Same campus | 5 |
 | Dates within 7 days | 5 |
 
-Matches scoring 35 or more are shown, best first, with the reasons listed so the desk can judge quickly.
+Matches scoring 35 or more are shown, best first, with the reasons listed so the desk can judge quickly. A suggestion also needs a substantive signal (shared words, the same colour or the same location), so sharing only a category and campus never produces a match, and returned or closed reports are not matched.
 
 
 ## Frequently asked questions

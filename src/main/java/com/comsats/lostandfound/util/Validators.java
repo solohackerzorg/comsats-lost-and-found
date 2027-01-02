@@ -25,13 +25,19 @@ public final class Validators {
         if (isBlank(phone)) {
             return false;
         }
-        String digits = phone.replaceAll("[^0-9]", "");
+        String text = phone.trim();
+        if (!text.matches("[+0-9][0-9\\s()\\-]*")) {
+            return false; // digits and separators only, no letters
+        }
+        String digits = text.replaceAll("[^0-9]", "");
         if (digits.startsWith("92") && digits.length() == 12) {
             digits = "0" + digits.substring(2);
         }
         // Mobile numbers are 11 digits (03xx...); campus landlines are 10.
+        // A 10-digit number starting 03 is a mobile missing a digit.
         return (digits.length() == 11 && digits.startsWith("03"))
-                || (digits.length() == 10 && digits.startsWith("0"));
+                || (digits.length() == 10 && digits.startsWith("0")
+                        && !digits.startsWith("03"));
     }
 
     public static boolean isValidEmail(String email) {
@@ -39,7 +45,9 @@ public final class Validators {
             return false;
         }
         String value = email.trim();
-        return value.matches("[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+");
+        return value.matches("[A-Za-z0-9_%+-]+(\\.[A-Za-z0-9_%+-]+)*"
+                + "@[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?"
+                + "(\\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)*\\.[A-Za-z]{2,}");
     }
 
     /**

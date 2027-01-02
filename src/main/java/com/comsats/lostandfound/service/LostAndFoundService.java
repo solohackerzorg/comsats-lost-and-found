@@ -228,10 +228,12 @@ public class LostAndFoundService {
             return; // already decided: a claim is decided exactly once
         }
         Item decidedItem = findItem(claim.getItemId());
-        if (approved && decidedItem != null
-                && (decidedItem.getStatus() == ItemStatus.RETURNED
+        if (approved && (decidedItem == null
+                || decidedItem.getStatus() == ItemStatus.RETURNED
                 || decidedItem.getStatus() == ItemStatus.CLOSED)) {
-            return; // the item is already gone; it cannot be handed over twice
+            // Approving hands the item over: it must still exist and must
+            // not already be gone, so one item is never given twice.
+            return;
         }
         claim.setStatus(approved ? ClaimStatus.APPROVED : ClaimStatus.REJECTED);
         Item item = findItem(claim.getItemId());
@@ -296,6 +298,10 @@ public class LostAndFoundService {
      */
     public List<MatchResult> findMatches(Item source) {
         List<MatchResult> matches = new ArrayList<>();
+        if (source.getStatus() == ItemStatus.RETURNED
+                || source.getStatus() == ItemStatus.CLOSED) {
+            return matches; // a settled report needs no matches
+        }
         Set<String> sourceWords = meaningfulWords(source.getTitle() + " " + source.getDescription()
                 + " " + source.getBrand());
 
@@ -335,12 +341,16 @@ public class LostAndFoundService {
                 reasons.add(shared + " matching word" + (shared == 1 ? "" : "s"));
             }
 
-            if (!source.getColour().isBlank()
-                    && candidate.getColour().equalsIgnoreCase(source.getColour())) {
+            boolean sameColour = !source.getColour().isBlank()
+                    && candidate.getColour().trim()
+                            .equalsIgnoreCase(source.getColour().trim());
+            if (sameColour) {
                 score += 15;
                 reasons.add("same colour");
             }
-            if (candidate.getLocation().equalsIgnoreCase(source.getLocation())) {
+            boolean sameLocation = candidate.getLocation()
+                    .equalsIgnoreCase(source.getLocation());
+            if (sameLocation) {
                 score += 15;
                 reasons.add("same location");
             }
@@ -354,7 +364,10 @@ public class LostAndFoundService {
                 reasons.add("dates are close");
             }
 
-            if (score >= 35) {
+            // Category + campus alone reaches 35 with nothing actually in
+            // common, so a suggestion needs a substantive signal: shared
+            // words, the same colour, or the same location.
+            if (score >= 35 && (shared > 0 || sameColour || sameLocation)) {
                 matches.add(new MatchResult(candidate, Math.min(score, 100), reasons));
             }
         }
@@ -437,6 +450,31 @@ public class LostAndFoundService {
             }
         }
         storage.log("Exported " + rows.size() + " items to " + target.getFileName());
+    }
+
+    /**
+     * Writes the currently filtered claims to a CSV register for the desk.
+     * Claimant contact details and proof are administrator-only, so the
+     * caller must gate this behind the administrator role, exactly like
+     * the items export. Formula-shaped fields are neutralised by
+     * {@link CsvUtil#toExportLine}.
+     */
+    public void exportClaimsCsv(List<Claim> rows, Path target) throws IOException {
+        try (BufferedWriter writer = Files.newBufferedWriter(target, StandardCharsets.UTF_8)) {
+            writer.write("ClaimID,ItemID,ItemTitle,Claimant,RegistrationNo,Phone,Email,Proof,Date,Status");
+            writer.newLine();
+            for (Claim claim : rows) {
+                Item item = findItem(claim.getItemId());
+                writer.write(CsvUtil.toExportLine(claim.getId(), claim.getItemId(),
+                        item == null ? "(deleted item)" : item.getTitle(),
+                        claim.getClaimantName(), claim.getRegistrationNo(), claim.getPhone(),
+                        claim.getEmail(), claim.getProof(),
+                        claim.getDate().format(Validators.DATE_FORMAT),
+                        claim.getStatus().label()));
+                writer.newLine();
+            }
+        }
+        storage.log("Exported " + rows.size() + " claims to " + target.getFileName());
     }
 
     /** Plain-text summary report for the administration office. */

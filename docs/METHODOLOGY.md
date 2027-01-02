@@ -138,7 +138,7 @@ When a report is created or selected, it is compared with every open report of t
 
 Meaningful words are produced by lower-casing the text, removing punctuation, splitting on spaces and
 dropping filler words such as "the", "near" and "found". Only matches scoring **35 or more** are
-shown, sorted best first, each with its reasons. The threshold keeps weak coincidences off the screen
+shown, sorted best first, each with its reasons, and only when a substantive signal is present (shared words, the same colour or the same location), so sharing only a category and campus never suggests a match. The threshold keeps weak coincidences off the screen
 while the reasons keep the final decision with a human.
 
 Example: `LF-L-1002` "Black wallet lost near library" matches `LF-F-1001` "Black leather wallet"
@@ -174,7 +174,7 @@ and close dates, scoring near the maximum.
 
 ## 11. Testing
 
-`SelfTest.java` runs 24 dependency-free checks in a temporary folder:
+`SelfTest.java` runs 60 dependency-free checks in a temporary folder:
 
 - CSV quoting survives commas and quotation marks.
 - Phone, email, registration number and date validation accept/reject correctly.

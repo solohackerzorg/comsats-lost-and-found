@@ -403,13 +403,17 @@ public class LostAndFoundApp extends JFrame {
         actions.setBackground(Theme.BACKGROUND);
         JButton approve = Theme.primaryButton("Approve Claim and Return Item");
         JButton reject = Theme.secondaryButton("Reject Claim");
+        JButton exportClaims = Theme.secondaryButton("Export Filtered Claims CSV");
         approve.addActionListener(e -> decideSelectedClaim(true));
         reject.addActionListener(e -> decideSelectedClaim(false));
+        exportClaims.addActionListener(e -> exportClaims());
         actions.add(approve);
         actions.add(reject);
+        actions.add(exportClaims);
         if (!role.isAdmin()) {
             approve.setEnabled(false);
             reject.setEnabled(false);
+            exportClaims.setEnabled(false);
             JLabel adminNote = new JLabel("Only the administrator can approve or reject claims.");
             adminNote.setFont(Theme.SMALL);
             adminNote.setForeground(Theme.MUTED);
@@ -666,6 +670,11 @@ public class LostAndFoundApp extends JFrame {
             return;
         }
         Item item = service.findItem(claim.getItemId());
+        if (approved && item == null) {
+            warn("The item for this claim no longer exists, so there is nothing "
+                    + "to hand over. Reject the claim to close it.");
+            return;
+        }
         if (approved && item != null && (item.getStatus() == ItemStatus.RETURNED
                 || item.getStatus() == ItemStatus.CLOSED)) {
             warn("This item is already " + item.getStatus().label().toLowerCase()
@@ -695,6 +704,23 @@ public class LostAndFoundApp extends JFrame {
             service.exportItemsCsv(visibleItems, chooser.getSelectedFile().toPath());
             JOptionPane.showMessageDialog(this,
                     visibleItems.size() + " item(s) exported to\n"
+                            + chooser.getSelectedFile().getAbsolutePath(),
+                    "Export complete", JOptionPane.INFORMATION_MESSAGE);
+        } catch (IOException ex) {
+            warn("Could not export the file: " + ex.getMessage());
+        }
+    }
+
+    private void exportClaims() {
+        JFileChooser chooser = new JFileChooser();
+        chooser.setSelectedFile(new File("lost-and-found-claims.csv"));
+        if (chooser.showSaveDialog(this) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        try {
+            service.exportClaimsCsv(visibleClaims, chooser.getSelectedFile().toPath());
+            JOptionPane.showMessageDialog(this,
+                    visibleClaims.size() + " claim(s) exported to\n"
                             + chooser.getSelectedFile().getAbsolutePath(),
                     "Export complete", JOptionPane.INFORMATION_MESSAGE);
         } catch (IOException ex) {
